@@ -24,11 +24,16 @@ jobs:
             echo "Release tag ${GITHUB_REF_NAME} does not match server/VERSION (${v})"; exit 1
           fi
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
+      - name: Accept the Android SDK licenses (the runner already has the SDK)
+        run: |
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          mkdir -p "$sdk/licenses"
+          printf '\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n' > "$sdk/licenses/android-sdk-license"
+          echo "sdk.dir=$sdk" > android/local.properties
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
