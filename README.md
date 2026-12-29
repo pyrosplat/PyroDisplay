@@ -5,15 +5,17 @@ A live marquee for your Steam games. Shows what you are playing, achievements, f
 <p align="center"><img src="docs/img/playing-wide.png" alt="PyroDisplay showing the last played game"></p>
 
 <p align="center">
-<img src="docs/img/playing.png" width="19%" alt="Last played">
-<img src="docs/img/rarest.png" width="19%" alt="Rarest achievement">
-<img src="docs/img/friends.png" width="19%" alt="Friends">
-<img src="docs/img/weather.png" width="19%" alt="Weather">
-<img src="docs/img/logo.png" width="19%" alt="Logo screen">
+<img src="docs/img/game.png" width="16%" alt="In a game">
+<img src="docs/img/playing.png" width="16%" alt="Last played">
+<img src="docs/img/rarest.png" width="16%" alt="Rarest achievement">
+<img src="docs/img/friends.png" width="16%" alt="Friends">
+<img src="docs/img/weather.png" width="16%" alt="Weather">
+<img src="docs/img/logo.png" width="16%" alt="Logo screen">
 </p>
 
 <details><summary>Landscape layouts</summary>
 
+<img src="docs/img/game-wide.png" alt="In a game, landscape">
 <img src="docs/img/friends-wide.png" alt="Friends, landscape">
 <img src="docs/img/weather-wide.png" alt="Weather, landscape">
 <img src="docs/img/rarest-wide.png" alt="Rarest achievement, landscape">
