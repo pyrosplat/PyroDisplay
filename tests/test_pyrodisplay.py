@@ -972,7 +972,7 @@ class ThemeAndAddressTests(unittest.TestCase):
 
     def test_settings_page_has_new_controls(self):
         html = (SERVER / "web" / "settings.html").read_text()
-        for needle in ('id="weather_place"', 'id="friend_alerts"', 'id="show_downloads"', 'id="themes"', 'id="styles"', 'id="show_ip"', 'id="tog"', 'href="/"', '<details class="sec"'):
+        for needle in ('id="weather_place"', 'id="friend_alerts"', 'id="show_downloads"', 'id="themes"', 'id="styles"', 'id="show_ip"', 'id="tog"', 'href="/"', '<details class="sec"', 'main.multi{', 'main.clientWidth'):
             self.assertIn(needle, html)
         page = (SERVER / "web" / "index.html").read_text()
         self.assertIn('href="/settings"', page)
