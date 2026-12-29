@@ -1422,6 +1422,21 @@ class Version2Tests(unittest.TestCase):
         app.schema_miss[7] = 0
         self.assertIn("A", app.get_schema(7))
 
+    def test_recent_games_show_players_now(self):
+        app = self.make_app()
+        app.recent_games = [{"kind": "steam", "id": "620", "name": "Portal 2", "ended": 1},
+                            {"kind": "shortcut", "id": "123", "name": "Mod", "ended": 1}]
+        app.last_game = app.recent_games[0]
+        calls = []
+        app.fetch_players = lambda appid: calls.append(appid) or 4321
+        app.recent_players_tick()
+        app.recent_players_tick()
+        self.assertEqual(calls, [620])                                     # steam games only, and not again within 5 minutes
+        snap = app.snapshot()
+        self.assertEqual(snap["recent"][0]["players"], 4321)
+        self.assertIsNone(snap["recent"][1]["players"])
+        self.assertEqual(snap["last"]["players"], 4321)
+
     def test_countdown_time_of_day(self):
         got = pd.clean_countdowns([{"name": "A", "date": "2027-01-30", "time": "20:30"},
                                    {"name": "B", "date": "2027-01-30", "time": "25:00"},

@@ -528,7 +528,10 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
 .g-news,.i-news{color:var(--dim)}
 .g-news{display:none;font-size:21px;line-height:1.3;margin:-8px 0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .portrait.tall .g-news{display:block}
-.g-news:empty,.i-news:empty{display:none!important}
+.g-news:empty,.i-news:empty,.i-players:empty{display:none!important}
+.i-players{font-size:26px;font-weight:700;margin-top:14px;color:color-mix(in srgb,rgb(var(--accent)) 70%,#fff)}
+.i-players small{font-weight:500;color:var(--dim);font-size:.8em;margin-left:.3em}
+.portrait.mid .i-players,.portrait.short .i-players{font-size:19px;margin-top:8px}
 .i-news{font-size:22px;line-height:1.3;margin-top:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .g-temps{flex-wrap:wrap}
 .chip.fr{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgb(var(--accent))}
@@ -781,7 +784,7 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
     <div class="i-scene on" id="i-art">
       <div class="i-bg"><img class="fillimg kb" id="i-bg-img" alt=""></div>
       <div class="i-card"><img id="i-card-img" alt=""></div>
-      <div class="i-text"><div class="i-label" id="i-label"></div><h2 class="i-title" id="i-title"></h2><div class="i-news" id="i-news"></div></div>
+      <div class="i-text"><div class="i-label" id="i-label"></div><h2 class="i-title" id="i-title"></h2><div class="i-players" id="i-players"></div><div class="i-news" id="i-news"></div></div>
     </div>
     <div class="i-scene i-logo" id="i-logo">
       <div class="logo-bg"><div class="fx"><div class="aurora fx-a"><i></i><i></i><i></i></div><div class="fx-s"><b></b><b></b><b></b></div><div class="fx-w"><b></b><b></b><b></b></div><div class="fx-g"><b><i></i></b></div></div><img id="lb-img" alt=""><video id="lb-video" muted loop playsinline preload="auto"></video></div>
@@ -1160,7 +1163,9 @@ function renderIdle(){
     else setSrc(bg,shown.art.portrait);
     var card=$("#i-card-img"); card.onload=function(){accentFrom(card);}; setSrc(card,shown.art.portrait);
   }
-  $("#i-news").textContent=newsLine(S.news);
+  var isLast=!shown||shown===last||(S.recent&&shown===S.recent[0]);
+  $("#i-news").textContent=isLast?newsLine(S.news):"";                  // the news belongs to the most recent game only
+  $("#i-players").innerHTML=(shown&&shown.players!=null)?esc(Number(shown.players).toLocaleString("en-US"))+"<small>playing now</small>":"";
   var fl=friendList(), fr=fl.length>0;
   var order=idleOrder();
   if(order.indexOf(idleScene)<0) idleScene=order[0];

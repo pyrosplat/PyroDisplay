@@ -1046,6 +1046,7 @@ class PyroDisplay:
         self.schema = {}
         self.schema_miss = {}
         self.update_found = None
+        self.recent_players = {}        # appid -> (when, players now) for the games on the idle art screen
         self.update_lock = threading.Lock()
         self.pct = {}
         self.names = {}
@@ -1890,6 +1891,26 @@ class PyroDisplay:
             g = self.game if self.game else self.last_game
         return int(g["id"]) if g and g.get("kind") == "steam" and str(g.get("id", "")).isdigit() else None
 
+    def recent_players_tick(self):
+        """Players online for the last few games (the idle art screen shows it). Refreshed every 5 minutes."""
+        for rg in list(self.recent_games[:RECENT_MAX]):
+            gid = str(rg.get("id") or "")
+            if rg.get("kind") != "steam" or not gid.isdigit():
+                continue
+            stamp, _ = self.recent_players.get(int(gid), (0.0, None))
+            if time.time() - stamp < 300:
+                continue
+            count = self.fetch_players(int(gid))
+            self.recent_players[int(gid)] = (time.time(), count)
+
+    def players_for(self, game):
+        gid = str((game or {}).get("id") or "")
+        if self.demo:
+            return 1000 + (int(gid) % 9000) * 3 if gid.isdigit() else None
+        if (game or {}).get("kind") != "steam" or not gid.isdigit():
+            return None
+        return self.recent_players.get(int(gid), (0, None))[1]
+
     def news_tick(self):
         appid = self.news_target()
         if not appid or not self.cfg.get("show_news"):
@@ -1983,10 +2004,12 @@ class PyroDisplay:
             if self.last_game:
                 last = dict(self.last_game)
                 last["art"] = self.art_urls(last)
+                last["players"] = self.players_for(last)
             recent = []
             for rg in self.recent_games[:RECENT_MAX]:
                 item = {k: rg.get(k) for k in ("kind", "id", "name", "ended")}
                 item["art"] = self.art_urls(rg)
+                item["players"] = self.players_for(rg)
                 recent.append(item)
             cfg = {k: self.cfg.get(k) for k in PUBLIC_CFG_KEYS}
             friends = self.friends_view() if self.cfg.get("friends") else []
@@ -2068,6 +2091,7 @@ class PyroDisplay:
                         self.friends_tick()
                         self.friend_details_tick()
                         self.news_tick()
+                        self.recent_players_tick()
                         self.rarest_tick()
                         self.weather_tick()
                     self.hub.publish("ping", {"now": int(time.time() * 1000)})
