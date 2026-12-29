@@ -19,6 +19,8 @@ Steam Machine (Bazzite)  --  LAN  -->  Raspberry Pi  -->  8.8" 480x1920 display
 
 **Easiest: the desktop app** (Windows or Linux). Download it from the [latest Release](https://github.com/pyrosplat/PyroDisplay/releases/latest): `PyroDisplay_x.y.z_x64-setup.exe` for Windows, `.deb` or `.AppImage` for Linux (use the AppImage on Bazzite). It needs no Python on Windows. It runs the server, sits in the system tray, starts at login if you tick it, and lets you switch between your computers ("Find computers on my network"). Allow it through the firewall when asked. Windows may warn about an unknown publisher because the installer is not code-signed. Use either the app or the scripts below on one PC, not both.
 
+**Android app** (phone or tablet as a second screen). Download `PyroDisplay-x.y.z.apk` from the same Release, allow "install unknown apps" for your browser, and open it. It finds your computers on the Wi-Fi, runs full screen and keeps the screen on. Long-press for the menu (switch computer, settings, app update).
+
 **Or with scripts:**
 
 **PC (Bazzite / Linux):**
