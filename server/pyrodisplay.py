@@ -394,6 +394,19 @@ class Config:
             allowed = UI_CHOICES.get(key)
             if allowed is not None and value in allowed and type(value) is type(allowed[0]):
                 accepted[key] = value
+        return self._persist(accepted)
+
+    def update_setup(self, changes):
+        """The Steam API key and SteamID64, entered in the setup card. Never echoed back to the page."""
+        accepted = {}
+        key, sid = changes.get("steam_api_key"), changes.get("steam_id")
+        if isinstance(key, str) and (key.strip() == "" or API_KEY_RE.match(key.strip())):
+            accepted["steam_api_key"] = key.strip().upper()
+        if isinstance(sid, str) and (sid.strip() == "" or STEAMID64_RE.match(sid.strip())):
+            accepted["steam_id"] = sid.strip()
+        return self._persist(accepted)
+
+    def _persist(self, accepted):
         if not accepted:
             return accepted
         try:
@@ -1126,6 +1139,27 @@ class PyroDisplay:
     def _api(self, path, **params):
         params = {k: v for k, v in params.items() if v is not None}
         return http_json("https://api.steampowered.com/%s?%s" % (path, urllib.parse.urlencode(params)))
+
+    def test_steam_key(self, key=None, steam_id=None):
+        """Checks a Steam Web API key (the one typed, else the saved one) with one profile lookup."""
+        key = (key or "").strip() if isinstance(key, str) else ""
+        key = key or self._key()
+        sid = (steam_id or "").strip() if isinstance(steam_id, str) else ""
+        sid = sid or self.steam.steam_id()
+        if not API_KEY_RE.match(key):
+            return {"ok": False, "error": "That is not a Steam API key (32 letters and digits)."}
+        if not STEAMID64_RE.match(sid or ""):
+            return {"ok": False, "error": "No SteamID found yet. Sign in to Steam on this computer, or type your SteamID64."}
+        data = self._api("ISteamUser/GetPlayerSummaries/v2/", key=key, steamids=sid)
+        if data is None:
+            return {"ok": False, "error": "Steam did not accept the key (or could not be reached). Check the key and try again."}
+        try:
+            player = data["response"]["players"][0]
+        except (TypeError, KeyError, IndexError):
+            return {"ok": False, "error": "The key works but no profile was found for that SteamID."}
+        public = player.get("communityvisibilitystate") == 3
+        return {"ok": True, "name": player.get("personaname", ""), "public": public,
+                "note": "" if public else "Your Steam profile is not public, so achievements and friends will stay empty. Set Game details to Public in Steam privacy settings."}
 
     def fetch_players(self, appid):
         data = self._api("ISteamUserStats/GetNumberOfCurrentPlayers/v1/", appid=appid)
@@ -2289,6 +2323,11 @@ ACH_ROUTE = re.compile(r"^/ach/(\d+)/([^/]+)$")
 FAVATAR_ROUTE = re.compile(r"^/favatar/(\d{1,20})$")
 
 
+DOWNLOAD_URL = "https://pyrosplat.github.io/PyroDisplay/"
+API_KEY_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
+STEAMID64_RE = re.compile(r"^7656119\d{10}$")
+
+
 def qr_svg(text, border=2):
     """A QR code as an SVG (black modules on white, with a quiet zone), made with the bundled qrcodegen."""
     qr = qrcodegen.QrCode.encode_text(text, qrcodegen.QrCode.Ecc.MEDIUM)
@@ -2375,6 +2414,8 @@ def make_handler(app):
             if path == "/qr.svg":
                 query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 target = (query.get("p") or ["/settings"])[0]
+                if target == "download":                      # the page that offers the right app for each device
+                    return self._send(200, qr_svg(DOWNLOAD_URL), "image/svg+xml", "max-age=3600")
                 if target not in ("/", "/settings"):
                     target = "/settings"
                 host = app.address() or self.headers.get("Host") or "localhost:%d" % app.port
@@ -2589,6 +2630,19 @@ def make_handler(app):
                 self._json({"ok": True})
                 threading.Timer(0.3, app.quit_server).start()
                 return
+            if route in ("/api/setup", "/api/setup/test"):
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    body = json.loads(self.rfile.read(min(n, 4096)) or b"{}")
+                    if not isinstance(body, dict):
+                        raise ValueError
+                except (ValueError, OSError):
+                    return self._json({"error": "bad request"}, 400)
+                if route == "/api/setup":
+                    accepted = app.cfg.update_setup(body)
+                    return self._json({"saved": sorted(accepted), "steam_id": app.steam.steam_id() or None,
+                                       "api_key_set": bool(app._key())})
+                return self._json(app.test_steam_key(body.get("steam_api_key"), body.get("steam_id")))
             if route == "/api/update/check":
                 try:
                     app.check_update()

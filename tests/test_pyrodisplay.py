@@ -1535,6 +1535,32 @@ class Version2LiveTests(unittest.TestCase):
         self.assertTrue(body.startswith(b"<svg"))
         self.assertEqual(self.req("GET", "/qr.svg?p=http://evil.example/")[0], 200)     # only the two known pages can be encoded
 
+    def test_setup_saves_and_tests_the_steam_key(self):
+        key = "0123456789ABCDEF0123456789abcdef"
+        self.assertEqual(self.req("POST", "/api/setup", b'{"steam_api_key":"nope"}')[0], 200)
+        self.assertEqual(json.loads(self.req("POST", "/api/setup", b'{"steam_api_key":"nope"}')[1])["saved"], [])
+        info = json.loads(self.req("POST", "/api/setup", json.dumps({"steam_api_key": key, "steam_id": "76561198000000000"}).encode())[1])
+        self.assertEqual(sorted(info["saved"]), ["steam_api_key", "steam_id"])
+        self.assertTrue(info["api_key_set"])
+        self.assertNotIn(key.upper(), self.req("GET", "/api/status")[1].decode())      # the key is never sent back
+        old = self.app._api
+        self.app._api = lambda path, **kw: {"response": {"players": [{"personaname": "Chris", "communityvisibilitystate": 3}]}}
+        try:
+            res = json.loads(self.req("POST", "/api/setup/test", b"{}")[1])
+            self.app._api = lambda path, **kw: None
+            bad = json.loads(self.req("POST", "/api/setup/test", b"{}")[1])
+        finally:
+            self.app._api = old
+            self.app.cfg.update_setup({"steam_api_key": "", "steam_id": ""})
+        self.assertEqual((res["ok"], res["name"], res["public"]), (True, "Chris", True))
+        self.assertFalse(bad["ok"])
+
+    def test_download_qr(self):
+        status, body, ctype, _ = self.req("GET", "/qr.svg?p=download")
+        self.assertEqual((status, ctype), (200, "image/svg+xml"))
+        self.assertTrue(body.startswith(b"<svg"))
+        self.assertNotEqual(body, self.req("GET", "/qr.svg?p=/settings")[1])
+
     def test_backup_and_restore(self):
         status, body, ctype, resp = self.req("GET", "/api/backup")
         self.assertEqual(status, 200)

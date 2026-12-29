@@ -16,7 +16,22 @@ label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 0}label.opt s
 .msg{min-height:20px;font-size:13px;color:var(--acc);margin-top:8px}.msg.err{color:#ff8a8a}
 .found{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.found:last-child{border-bottom:0}
 .found span{color:var(--dim);font-size:13px}.bar{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+#wizard{display:none}.wiz-body.off{display:none}
+#devqr{display:flex;gap:14px;align-items:center;padding:10px 0}#devqr img{width:110px;height:110px;background:#fff;border-radius:8px;padding:6px}
 </style></head><body>
+<div id="wizard">
+  <h1>Welcome to PyroDisplay</h1>
+  <p>What should this device do? You can change this any time from the tray icon.</p>
+  <div class="card">
+    <label class="opt"><input type="checkbox" id="w_host" checked><span>Run PyroDisplay for this PC<small>Detects your Steam games and serves the display. Choose this on the computer you play on.</small></span></label>
+    <label class="opt"><input type="checkbox" id="w_show"><span>Also show the display on this PC<small>Opens a display window when the app starts, handy for a second monitor. Always on when this PC only shows another computer.</small></span></label>
+    <label class="opt"><input type="checkbox" id="w_auto" checked><span>Start at login</span></label>
+  </div>
+  <div id="w_find" class="card" style="margin-top:10px;display:none"></div>
+  <div class="bar"><button class="pri" id="w_go">Finish setup</button></div>
+  <div class="msg" id="w_msg"></div>
+</div>
+<div id="main">
 <h1>Computers</h1>
 <p>Pick which computer the display shows. Switch any time from the tray icon.</p>
 <div class="card" id="list"></div>
@@ -25,13 +40,16 @@ label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 0}label.opt s
 
 <h2>This computer</h2>
 <div class="card">
-  <label class="opt"><input type="checkbox" id="host"><span>This computer runs the games<small>Starts the PyroDisplay server in the background while this app is running.</small></span></label>
-  <label class="opt"><input type="checkbox" id="open"><span>Open the display window when the app starts</span></label>
+  <label class="opt"><input type="checkbox" id="host"><span>Run PyroDisplay for this PC (server)<small>Starts the PyroDisplay server in the background while this app is running. Untick on a computer that only shows another one.</small></span></label>
+  <label class="opt"><input type="checkbox" id="open"><span>Show the display window when the app starts</span></label>
   <label class="opt"><input type="checkbox" id="auto"><span>Start at login</span></label>
   <div class="opt" id="srv" style="color:var(--dim);font-size:13px"></div>
 </div>
 <div class="bar"><button class="pri" id="save">Save</button><button id="show">Open display</button></div>
 <div class="msg" id="msg"></div>
+<h2>Other devices</h2>
+<div class="card"><div id="devqr"><img id="devimg" alt="" style="display:none"><div><b>Get the app for a phone or another PC</b><p style="margin:6px 0 0">Scan the code or open the download page. It picks the right file for the device (Android, Windows or Linux).</p><p style="margin:6px 0 0;color:var(--acc)">pyrosplat.github.io/PyroDisplay</p></div></div></div>
+</div>
 <script>
 var T=window.__TAURI__.core, st=null, comps=[], cur=0;
 function $(i){return document.getElementById(i);}
@@ -56,9 +74,44 @@ function load(){
     st=v; comps=v.settings.computers.slice(); cur=v.settings.current;
     $("host").checked=v.settings.host; $("open").checked=v.settings.open_on_start; $("auto").checked=v.autostart;
     $("srv").textContent=v.server_running?"The server is running on this computer.":"The server is not running on this computer.";
+    var wiz=!v.settings.setup_done;
+    $("wizard").style.display=wiz?"block":"none"; $("main").style.display=wiz?"none":"block";
+    if(wiz&&!window.__wizInit){ window.__wizInit=1; wizChange(); }
+    var img=$("devimg"); img.style.display="none";
+    if(v.server_running){ img.onload=function(){img.style.display="block";}; img.src=comps[cur].url.replace(/\/$/,"")+"/qr.svg?p=download"; }
     paint();
   });
 }
+/* first-run wizard */
+var wizFound=[];
+function wizChange(){
+  var host=$("w_host").checked, f=$("w_find");
+  if(!host){ $("w_show").checked=true; $("w_show").disabled=true; f.style.display="block"; if(!wizFound.length) wizSearch(); }
+  else { $("w_show").disabled=false; f.style.display="none"; }
+}
+function wizSearch(){
+  var f=$("w_find"); f.innerHTML='<div class="found"><span>Looking for computers running PyroDisplay ...</span></div>';
+  T.invoke("discover").then(function(list){
+    wizFound=list;
+    if(!list.length){ f.innerHTML='<div class="found"><span>Nothing found yet. Start PyroDisplay on your gaming PC, then </span><button id="w_again">Search again</button></div><div class="found"><input type="text" id="w_addr" placeholder="or type an address, e.g. 192.168.1.50:8765" style="flex:1"><button id="w_addb">Add</button></div>';
+      $("w_again").onclick=wizSearch; $("w_addb").onclick=function(){ var a=$("w_addr").value.trim(); if(a){ wizFound=[{name:a,url:a}]; wizPick(0); } }; return; }
+    f.innerHTML=list.map(function(x,i){ return '<div class="found"><label style="display:flex;gap:10px;align-items:center"><input type="radio" name="wpick" data-p="'+i+'" '+(i===0?"checked":"")+'><span style="color:var(--fg)">'+esc(x.name)+' <span>'+esc(x.url)+'</span></span></label></div>'; }).join("");
+  }).catch(function(e){ f.innerHTML='<div class="found"><span>Search failed: '+esc(e)+'</span></div>'; });
+}
+function wizPick(i){ window.__wizPick=wizFound[i]; }
+$("w_host").onchange=wizChange;
+$("w_go").onclick=function(){
+  var host=$("w_host").checked, show=$("w_show").checked||!host, auto=$("w_auto").checked, m=$("w_msg"), list;
+  if(host){ list=comps.slice(); }
+  else {
+    var pick=document.querySelector('input[name="wpick"]:checked'), x=window.__wizPick||(pick?wizFound[+pick.dataset.p]:null);
+    if(!x){ m.textContent="Pick a computer first, or type its address."; m.className="msg err"; return; }
+    list=[{name:x.name,url:x.url}];
+  }
+  T.invoke("save_all",{computers:list,current:0,host:host,openOnStart:show,autostart:auto}).then(function(){
+    m.textContent="Done"; if(show) T.invoke("open_display_cmd"); load();
+  }).catch(function(e){ m.textContent=String(e); m.className="msg err"; });
+};
 $("add").onclick=function(){ if(comps.length>=20){say("That is plenty",true);return;} comps.push({name:"New computer",url:""}); paint(); };
 $("find").onclick=function(){
   var f=$("found"); f.style.display="block"; f.innerHTML='<div class="found"><span>Looking ...</span></div>';

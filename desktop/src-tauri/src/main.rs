@@ -36,6 +36,8 @@ struct Settings {
     open_on_start: bool,
     fullscreen: bool,
     port: u16,
+    /// The first-run wizard has been completed (until then nothing starts, so the choice is made first).
+    setup_done: bool,
 }
 
 impl Default for Settings {
@@ -47,6 +49,7 @@ impl Default for Settings {
             open_on_start: false,
             fullscreen: false,
             port: DEFAULT_PORT,
+            setup_done: false,
         }
     }
 }
@@ -190,11 +193,11 @@ fn spawn_server(app: &AppHandle) -> Result<Child, String> {
 /// Starts the server if this computer is the host and nothing answers on the port yet.
 fn start_server_if_needed(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let (host, port) = {
+    let (host, port, setup_done) = {
         let s = state.settings.lock().unwrap();
-        (s.host, s.port)
+        (s.host, s.port, s.setup_done)
     };
-    if !host || http_health_ok("127.0.0.1", port) {
+    if !host || !setup_done || http_health_ok("127.0.0.1", port) {
         return;
     }
     let mut guard = state.server.lock().unwrap();
@@ -470,6 +473,7 @@ fn save_all(app: AppHandle, state: State<AppState>, computers: Vec<Computer>, cu
         s.computers = cleaned;
         s.host = host;
         s.open_on_start = open_on_start;
+        s.setup_done = true;
     }
     save_settings(&state);
     let al = app.autolaunch();
@@ -487,7 +491,7 @@ async fn discover() -> Vec<Found> {
 }
 
 #[tauri::command]
-fn open_display_cmd(app: AppHandle) {
+async fn open_display_cmd(app: AppHandle) {
     open_display(&app);
 }
 
@@ -519,13 +523,16 @@ fn main() {
             let h = handle.clone();
             std::thread::spawn(move || {
                 start_server_if_needed(&h);
-                let (first, open) = {
+                let (first, setup_done, open) = {
                     let st = h.state::<AppState>();
-                    let open = st.settings.lock().unwrap().open_on_start;
-                    (st.first_run, open)
+                    let s = st.settings.lock().unwrap();
+                    (st.first_run, s.setup_done, s.open_on_start)
                 };
                 if first {
                     save_settings(&h.state::<AppState>());
+                }
+                if !setup_done {
+                    // first run: the wizard asks what this device is for before anything starts
                     let h2 = h.clone();
                     let _ = h.run_on_main_thread(move || open_manage(&h2));
                 } else if open {

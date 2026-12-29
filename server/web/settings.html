@@ -42,8 +42,8 @@ input[type=time],input[type=date]{color-scheme:dark}
 .cdadd{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .cdadd input[type=text]{flex:1 1 150px;width:auto}
 .cdadd button,button.act{background:var(--acc);color:#04121c;border:0;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;min-height:42px}
-#qrbox{background:#fff;border-radius:14px;padding:8px;width:190px;height:190px;margin:8px 0}
-#qrbox img{width:100%;height:100%;display:block}
+#qrbox,.qrbox{background:#fff;border-radius:14px;padding:8px;width:190px;height:190px;margin:8px 0}
+#qrbox img,.qrbox img{width:100%;height:100%;display:block}
 #bmsg,#updmsg{font-size:14px;min-height:18px;margin:6px 0;color:var(--acc)}#bmsg.err,#updmsg.err{color:#ff8a8a}
 button.mini,label.mini{display:inline-flex;align-items:center;background:#1d2736;color:var(--fg);border:1px solid #2b3647;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer;min-height:42px;text-decoration:none}
 button.mini:hover,label.mini:hover{background:#26334a}
@@ -108,6 +108,21 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
   <div id="pills"></div>
 </header>
 <main>
+
+  <details class="sec" id="s-setup">
+    <summary><h2>Steam setup</h2><span class="sum" id="sum-setup"></span></summary>
+    <div class="body">
+      <div class="hint" id="setup-intro">Two things unlock achievements, friends and player counts. Your games and the clock work without them.</div>
+      <label class="row"><span class="lab">SteamID<div class="hint" id="sidhint"></div></span>
+        <span class="ctl"><input type="text" id="setup_sid" inputmode="numeric" maxlength="17" placeholder="detected automatically"></span></label>
+      <label class="row"><span class="lab">Steam API key<div class="hint">Free. <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Get a key</a>, use any domain name (for example localhost), then paste it here.</div></span>
+        <span class="ctl"><input type="password" id="setup_key" maxlength="32" placeholder="32 letters and digits" autocomplete="off"></span></label>
+      <div class="btns"><button type="button" id="setup_test">Save and test</button></div>
+      <div class="hint" id="setup_msg" style="margin-top:6px"></div>
+      <div class="sub3" style="margin-top:14px">Open these settings on your phone</div>
+      <div class="qrbox"><img src="/qr.svg?p=/settings" alt="QR code for the settings page"></div>
+    </div>
+  </details>
 
   <details class="sec" id="s-display" open>
     <summary><h2>Display</h2><span class="sum" id="sum-display"></span></summary>
@@ -258,11 +273,14 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
   </details>
 
   <details class="sec" id="s-backup">
-    <summary><h2>Backup and phone</h2><span class="sum" id="sum-backup"></span></summary>
+    <summary><h2>Backup, phone and apps</h2><span class="sum" id="sum-backup"></span></summary>
     <div class="body">
       <div class="sub3">Open these settings on your phone</div>
       <div id="qrbox"><img src="/qr.svg?p=/settings" alt="QR code for the settings page"></div>
       <div class="hint">Scan with your phone camera. Both need to be on the same network.</div>
+      <div class="sub3" style="margin-top:16px">Get the app for another device</div>
+      <div id="qrbox"><img src="/qr.svg?p=download" alt="QR code for the app download page"></div>
+      <div class="hint">Scan with a phone or open <a href="https://pyrosplat.github.io/PyroDisplay/" target="_blank" rel="noopener" style="color:var(--acc)">pyrosplat.github.io/PyroDisplay</a> on another PC. It offers the right file for that device (Android, Windows or Linux).</div>
       <div class="sub3" style="margin-top:16px">Backup</div>
       <div class="btns"><a href="/api/backup" download="pyrodisplay-settings.json">Download settings</a>
         <label class="mini" for="rupload" style="cursor:pointer">Restore from file</label><input type="file" id="rupload" accept=".json,application/json"></div>
@@ -549,13 +567,40 @@ function waitForRestart(version){
     if(tries>40){ clearInterval(t); updMsg("Still waiting. Check the display in a minute, or look at the log.",true); }
   },3000);
 }
+
+function setupMsg(t,err){ var m=$("setup_msg"); m.textContent=t||""; m.style.color=err?"#ff8a8a":""; }
+function setupPaint(s){
+  var done=!!(s.steam_id&&s.api_key_set), d=$("s-setup");
+  $("sum-setup").textContent=done?"done":(s.api_key_set?"needs SteamID":"needs API key");
+  $("sidhint").textContent=s.steam_id?("Found: "+s.steam_id):"Not found. Sign in to Steam on this computer, or paste your SteamID64.";
+  if(!window.__setupSeen){ window.__setupSeen=1; if(!done) d.open=true; }
+}
+$("setup_test").onclick=function(){
+  var key=$("setup_key").value.trim(), sid=$("setup_sid").value.trim(), body={};
+  if(key) body.steam_api_key=key; if(sid) body.steam_id=sid;
+  setupMsg("Checking...");
+  function test(){
+    fetch("/api/setup/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+      .then(function(r){return r.json()}).then(function(r){
+        if(r.ok){ setupMsg("Works"+(r.name?" - signed in as "+r.name:"")+". "+(r.note||"")); $("setup_key").value=""; loadStatus(); }
+        else setupMsg(r.error||"Failed",true);
+      }).catch(function(){ setupMsg("Could not reach the server",true); });
+  }
+  if(!Object.keys(body).length){ test(); return; }
+  fetch("/api/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    .then(function(r){return r.json()}).then(function(r){
+      var wanted=Object.keys(body).filter(function(k){return r.saved.indexOf(k)<0;});
+      if(wanted.length){ setupMsg(wanted.indexOf("steam_api_key")>=0?"That is not a valid API key (32 letters and digits).":"That is not a valid SteamID64 (17 digits starting 7656119).",true); return; }
+      test();
+    }).catch(function(){ setupMsg("Could not reach the server",true); });
+};
 function loadStatus(){
   return fetch("/api/status").then(function(r){return r.json()}).then(function(s){
     lastAddr=s.addr; steamName=s.steam_name;
     var wx=$("wxstatus"); if(wx) wx.textContent=(cfg.weather&&cfg.weather_place)?(s.weather?("Status: "+s.weather):"Looking up the location..."):"";
     if(s.steam_name) $("usesteam").style.display="inline-flex";
     if(s.avatar) $("avatarthumb").style.display="inline-block";
-    pills(s); updPanel(s); paint();
+    pills(s); updPanel(s); setupPaint(s); paint();
   });
 }
 
