@@ -17,7 +17,7 @@
 html,body{width:100%;height:100%;background:#000;overflow:hidden;cursor:none;color:var(--fg);
   font-family:var(--font);-webkit-font-smoothing:antialiased}
 #stage{position:absolute;left:50%;top:50%;overflow:hidden;background:var(--bg);transform-origin:center center}
-html.mouse{cursor:default}
+html.mouse,html.mouse body{cursor:default}
 img{display:block;-webkit-user-drag:none}
 
 /* ---------- layers ---------- */
@@ -296,13 +296,15 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
 .fx-w b:nth-child(2){bottom:-20px;opacity:.7;background:linear-gradient(color-mix(in srgb,rgb(var(--accent)) 45%,#fff),transparent);animation:wv 27s linear infinite reverse}
 .fx-w b:nth-child(3){bottom:-95px;opacity:.6;background:linear-gradient(color-mix(in srgb,rgb(var(--accent)) 60%,#000),transparent);animation:wv 50s linear infinite}
 @keyframes wv{to{transform:translate3d(-1200px,0,0)}}
-.fx-g{perspective:420px;perspective-origin:50% 25%}
-.fx-g::before{content:"";position:absolute;inset:0;background:radial-gradient(70% 45% at 50% 62%,rgba(var(--accent),.30),transparent 70%)}
-.fx-g b{position:absolute;left:-70%;right:-70%;bottom:-12%;height:85%;transform:rotateX(64deg);transform-origin:50% 100%;overflow:hidden;
-  -webkit-mask-image:linear-gradient(transparent,#000 40%);mask-image:linear-gradient(transparent,#000 40%)}
-.fx-g b i{position:absolute;left:0;right:0;top:-90px;bottom:0;will-change:transform;animation:gridrun 2.6s linear infinite;
-  background-image:linear-gradient(rgba(var(--accent),.55) 2px,transparent 2px),linear-gradient(90deg,rgba(var(--accent),.55) 2px,transparent 2px);background-size:90px 90px}
-@keyframes gridrun{to{transform:translate3d(0,90px,0)}}
+.fx-g::before{content:"";position:absolute;inset:0;background:radial-gradient(75% 60% at 50% 55%,rgba(var(--accent),.22),transparent 72%);animation:gridglow 7s ease-in-out infinite alternate}
+.fx-g{-webkit-mask-image:radial-gradient(ellipse at 50% 50%,#000 35%,rgba(0,0,0,.45) 100%);mask-image:radial-gradient(ellipse at 50% 50%,#000 35%,rgba(0,0,0,.45) 100%)}
+.fx-g b{position:absolute;inset:-120px;will-change:transform}
+.fx-g b i{position:absolute;inset:0;animation:gridrun 6s linear infinite;
+  background-image:linear-gradient(rgba(var(--accent),.38) 2px,transparent 2px),linear-gradient(90deg,rgba(var(--accent),.38) 2px,transparent 2px);background-size:120px 120px}
+.fx-g b{animation:gridrun 6s linear infinite}
+.fx-g b i{animation:none}
+@keyframes gridrun{to{transform:translate3d(120px,120px,0)}}
+@keyframes gridglow{from{opacity:.55}to{opacity:1}}
 
 /* ---------- boot intro (styles: pulse, neon, glitch, warp, minimal, or the user's own video) ---------- */
 #boot{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;overflow:hidden}
@@ -930,10 +932,10 @@ function setSrc(img,url){
    Strip panels (the 480x1920 display) follow the Orientation setting; phones, tablets and
    monitors follow their own orientation unless ?orient= is given. */
 function fit(){
-  var cfg=S?S.cfg:{orientation:"portrait",landscape_rotation:90};
+  var cfg=S?S.cfg:{orientation:"auto",landscape_rotation:90};
   var pw=window.innerWidth, ph=window.innerHeight;
   var strip=Math.max(pw,ph)/Math.min(pw,ph)>=2.6;
-  var want=params.get("orient")||(strip?cfg.orientation:null);
+  var want=params.get("orient")||(strip&&cfg.orientation!=="auto"?cfg.orientation:null);   // Auto: follow the screen or window shape
   var rot=parseInt(params.get("rot")||cfg.landscape_rotation,10);
   var vland=pw>ph, land=want?want==="landscape":vland;
   var rotate=land!==vland && pw!==ph;
@@ -1001,9 +1003,8 @@ try{ if("serviceWorker" in navigator && params.get("kiosk")!=="1") navigator.ser
 /* show the mouse cursor for a few seconds after it moves (it is hidden for the kiosk) */
 (function(){
   var t=null;
-  function show(){ document.documentElement.classList.add("mouse"); clearTimeout(t); t=setTimeout(function(){document.documentElement.classList.remove("mouse");},3000); }
-  if(params.get("kiosk")==="1") return;            // the Pi kiosk never shows a pointer
-  document.addEventListener("mousemove",show); document.addEventListener("touchstart",show,{passive:true});
+  if(params.get("kiosk")==="1") return;            // the Pi kiosk and the Android app never show a pointer
+  document.documentElement.classList.add("mouse");   // desktop windows and browsers always show it, so the buttons are easy to hit
 })();
 
 /* ---------- accent colour from the art ---------- */
@@ -1187,12 +1188,22 @@ function renderIdle(){
   var rotating=mode==="rotate"&&order.length>1;
   if(rotating){ if(!idleTimer) idleTimer=setInterval(function(){
       if(!S||S.game||standby) return;
-      var o=idleOrder();
-      idleScene=o[(o.indexOf(idleScene)+1)%o.length];
-      if(idleScene==="art") artIdx++;                 // next game each time the art screen comes round
-      renderIdle();},22000); }
+      nextIdle();},22000); }
   else if(idleTimer){clearInterval(idleTimer);idleTimer=null;}
 }
+function nextIdle(){
+  var o=idleOrder();
+  idleScene=o[(o.indexOf(idleScene)+1)%o.length];
+  if(idleScene==="art") artIdx++;                 // next game each time the art screen comes round
+  renderIdle();
+}
+/* tap or click the display to move to the next idle screen (the timer starts over) */
+document.addEventListener("click",function(e){
+  if(!S||!S.cfg||S.game||standby||introPlaying||S.cfg.idle_mode!=="rotate") return;
+  if(e.target.closest&&e.target.closest("#tog,#fs,a,button,input,select,textarea")) return;
+  if(idleTimer){ clearInterval(idleTimer); idleTimer=null; }
+  nextIdle();
+});
 
 /* ---------- per-second updates ---------- */
 var lastHourKey=null;

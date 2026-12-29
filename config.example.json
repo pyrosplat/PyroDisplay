@@ -3,7 +3,7 @@
   "steam_api_key": "",
   "steam_id": "",
   "steamgriddb_key": "",
-  "orientation": "portrait",
+  "orientation": "auto",
   "landscape_rotation": 90,
   "standby": "dim_clock",
   "idle_mode": "rotate",

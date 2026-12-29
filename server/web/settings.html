@@ -127,8 +127,8 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
   <details class="sec" id="s-display" open>
     <summary><h2>Display</h2><span class="sum" id="sum-display"></span></summary>
     <div class="body">
-      <label class="row"><span class="lab">Orientation<div class="hint">For the 480x1920 panel. Phones and monitors follow their own screen.</div></span>
-        <span class="ctl"><select id="orientation"><option value="portrait">Portrait (480x1920)</option><option value="landscape">Landscape (1920x480)</option></select></span></label>
+      <label class="row"><span class="lab">Orientation<div class="hint">Auto follows the shape of the screen or window. Pick Portrait or Landscape to force one.</div></span>
+        <span class="ctl"><select id="orientation"><option value="auto">Auto (follow the screen)</option><option value="portrait">Portrait (480x1920)</option><option value="landscape">Landscape (1920x480)</option></select></span></label>
       <div class="sub3">Theme</div>
       <div class="tiles" id="themes"></div>
       <label class="row"><span class="lab">Clock</span>
@@ -331,7 +331,7 @@ var texts=["boot_title","boot_subtitle","weather_place"];
 var STYLES=[["pulse","Pulse"],["neon","Neon"],["glitch","Glitch"],["warp","Warp"],["minimal","Minimal"],["video","My video"],["cycle","Cycle"],["random","Random"]];
 // keep THEMES in step with index.html
 var THEMES=[["auto","Auto","linear-gradient(135deg,#38bdf8,#a86eff,#fb923c)"],["ocean","Ocean","#38bdf8"],["ember","Ember","#ff8a34"],["emerald","Emerald","#34d399"],["violet","Violet","#a86eff"],["crimson","Crimson","#f43f5e"],["gold","Gold","#facc15"],["mono","Mono","#dce2ec"]];
-var LABELS={orientation:{portrait:"Portrait",landscape:"Landscape"},idle_mode:{rotate:"Rotating",last_game:"Last game",logo:"Logo"},standby:{dim_clock:"Dim clock",dark:"Dark"}};
+var LABELS={orientation:{auto:"Auto",portrait:"Portrait",landscape:"Landscape"},idle_mode:{rotate:"Rotating",last_game:"Last game",logo:"Logo"},standby:{dim_clock:"Dim clock",dark:"Dark"}};
 var COLORS=[["auto","Auto","#f2f5fa"],["accent","Theme",""],["#ffffff","White","#ffffff"],["#bfe9ff","Ice","#bfe9ff"],["#ffc247","Amber","#ffc247"],["#7dffb0","Green","#7dffb0"],["#ff8fd0","Pink","#ff8fd0"],["#ff6b6b","Red","#ff6b6b"]];
 var fontList={bundled:[],uploads:[]};
 var cfg={}, videos=[], steamName=null, lastAddr=null, hideTimer=null;

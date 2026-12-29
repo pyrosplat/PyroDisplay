@@ -58,7 +58,7 @@ DEFAULTS = {
     "steam_api_key": "",
     "steam_id": "",              # SteamID64, auto-detected from Steam if empty
     "steamgriddb_key": "",       # optional, art for non-Steam games
-    "orientation": "portrait",   # portrait | landscape
+    "orientation": "auto",       # auto | portrait | landscape (auto follows the screen or window shape)
     "landscape_rotation": 90,    # 90 | 270 (which way the panel is turned)
     "standby": "dim_clock",      # dim_clock | dark
     "idle_mode": "rotate",       # rotate | last_game | logo
@@ -103,7 +103,7 @@ DEFAULTS = {
 
 # Settings the web UI may change (validated), everything else is file-only.
 UI_CHOICES = {
-    "orientation": ("portrait", "landscape"),
+    "orientation": ("auto", "portrait", "landscape"),
     "landscape_rotation": (90, 270),
     "standby": ("dim_clock", "dark"),
     "idle_mode": ("rotate", "last_game", "logo"),

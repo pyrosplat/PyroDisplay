@@ -1115,7 +1115,7 @@ class LiveServerTests(unittest.TestCase):
 
         event, first = read_event()
         self.assertEqual(event, "state")
-        self.assertEqual(first["cfg"]["orientation"], "portrait")
+        self.assertEqual(first["cfg"]["orientation"], "auto")
         self.assertIn("now", first)
 
         post = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
