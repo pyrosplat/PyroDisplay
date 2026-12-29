@@ -142,6 +142,8 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
     <div class="body">
       <label class="row"><span class="lab">Idle screen<div class="hint">What shows when no game is running</div></span>
         <span class="ctl"><select id="idle_mode"><option value="rotate">Rotate: last game and logo</option><option value="last_game">Last played game</option><option value="logo">Logo only</option></select></span></label>
+      <label class="row"><span class="lab">Logo screen background<div class="hint">Profile uses your equipped Steam profile background (animated ones play). Needs a Steam API key and a public profile</div></span>
+        <span class="ctl"><select id="logo_bg"><option value="aurora">Animated aurora</option><option value="profile">My Steam profile background</option><option value="off">Plain</option></select></span></label>
       <label class="row"><span class="lab">Standby<div class="hint">When the PC is off or asleep</div></span>
         <span class="ctl"><select id="standby"><option value="dim_clock">Dim clock</option><option value="dark">Dark</option></select></span></label>
     </div>
@@ -290,7 +292,7 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
   <a id="tog" href="/" aria-label="Back to the display" title="Back to the display"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></a>
 </div>
 <script>
-var ids=["orientation","landscape_rotation","idle_mode","standby","clock_24h","show_temps","show_ip","intro_mark","boot_video_fit","friends","friend_alerts","show_news","show_downloads","hourly_intro","weather","weather_units","night_mode","pixel_shift","show_recap","show_rarest","show_qr"];
+var ids=["orientation","landscape_rotation","idle_mode","standby","clock_24h","show_temps","show_ip","intro_mark","boot_video_fit","friends","friend_alerts","show_news","show_downloads","hourly_intro","weather","weather_units","night_mode","pixel_shift","show_recap","show_rarest","show_qr","logo_bg"];
 var texts=["boot_title","boot_subtitle","weather_place"];
 var STYLES=[["pulse","Pulse"],["neon","Neon"],["glitch","Glitch"],["warp","Warp"],["minimal","Minimal"],["video","My video"],["cycle","Cycle"],["random","Random"]];
 // keep THEMES in step with index.html
@@ -501,6 +503,8 @@ function pills(s){
     row("SteamGridDB key",s.steamgriddb_key_set?"set":"not set (optional)")+
     row("Current game",s.game||"none")+
     row("Achievements",s.api_error?s.api_error:"ok",s.api_error?"bad":"ok")+
+    (s.icon_error?row("Achievement icon",s.icon_error,"bad"):"")+
+    (cfg.logo_bg==="profile"&&s.profile_bg&&s.profile_bg!=="ok"?row("Profile background",s.profile_bg,"bad"):"")+
     row("Weather",s.weather||(s.weather===null?"off":"-"))+
     row("Friends",s.friends==null?"not checked yet":(typeof s.friends==="string"?s.friends:s.friends+" online"));
   $("sum-more").textContent=s.update||"";

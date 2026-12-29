@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>PyroDisplay computers</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0b0e14;--card:#121826;--line:#232c3b;--fg:#e8eef8;--dim:#8d97a8;--acc:#38bdf8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,"Segoe UI",sans-serif;padding:18px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:22px 0 8px}
+p{color:var(--dim);margin:0 0 10px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px 14px}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.row input[type=text]{flex:1;min-width:0}
+input[type=text]{background:#0b0e14;color:var(--fg);border:1px solid #2b3647;border-radius:8px;padding:9px 10px;font-size:14px}
+button{background:#1d2736;color:var(--fg);border:1px solid #2b3647;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer}
+button.pri{background:var(--acc);color:#04121c;border:0;font-weight:700}button.del{color:#ff9a9a}
+label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 0}label.opt small{display:block;color:var(--dim)}
+.msg{min-height:20px;font-size:13px;color:var(--acc);margin-top:8px}.msg.err{color:#ff8a8a}
+.found{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.found:last-child{border-bottom:0}
+.found span{color:var(--dim);font-size:13px}.bar{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+</style></head><body>
+<h1>Computers</h1>
+<p>Pick which computer the display shows. Switch any time from the tray icon.</p>
+<div class="card" id="list"></div>
+<div class="bar"><button id="add">Add a computer</button><button id="find">Find computers on my network</button></div>
+<div class="card" id="found" style="margin-top:10px;display:none"></div>
+
+<h2>This computer</h2>
+<div class="card">
+  <label class="opt"><input type="checkbox" id="host"><span>This computer runs the games<small>Starts the PyroDisplay server in the background while this app is running.</small></span></label>
+  <label class="opt"><input type="checkbox" id="open"><span>Open the display window when the app starts</span></label>
+  <label class="opt"><input type="checkbox" id="auto"><span>Start at login</span></label>
+  <div class="opt" id="srv" style="color:var(--dim);font-size:13px"></div>
+</div>
+<div class="bar"><button class="pri" id="save">Save</button><button id="show">Open display</button></div>
+<div class="msg" id="msg"></div>
+<script>
+var T=window.__TAURI__.core, st=null, comps=[], cur=0;
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+function say(t,err){var m=$("msg");m.textContent=t||"";m.className="msg"+(err?" err":"");}
+function paint(){
+  $("list").innerHTML=comps.map(function(c,i){
+    return '<div class="row"><input type="radio" name="cur" '+(i===cur?"checked":"")+' data-i="'+i+'" title="Show this computer">'+
+      '<input type="text" data-n="'+i+'" value="'+esc(c.name)+'" placeholder="Name">'+
+      '<input type="text" data-u="'+i+'" value="'+esc(c.url)+'" placeholder="192.168.1.50:8765">'+
+      '<button class="del" data-d="'+i+'">Remove</button></div>';
+  }).join("");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-i]"),function(e){e.onchange=function(){cur=+e.dataset.i;};});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-n]"),function(e){e.oninput=function(){comps[+e.dataset.n].name=e.value;};});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-u]"),function(e){e.oninput=function(){comps[+e.dataset.u].url=e.value;};});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-d]"),function(e){e.onclick=function(){
+    if(comps.length<2){say("Keep at least one computer",true);return;}
+    comps.splice(+e.dataset.d,1); if(cur>=comps.length) cur=0; paint();};});
+}
+function load(){
+  T.invoke("get_state").then(function(v){
+    st=v; comps=v.settings.computers.slice(); cur=v.settings.current;
+    $("host").checked=v.settings.host; $("open").checked=v.settings.open_on_start; $("auto").checked=v.autostart;
+    $("srv").textContent=v.server_running?"The server is running on this computer.":"The server is not running on this computer.";
+    paint();
+  });
+}
+$("add").onclick=function(){ if(comps.length>=20){say("That is plenty",true);return;} comps.push({name:"New computer",url:""}); paint(); };
+$("find").onclick=function(){
+  var f=$("found"); f.style.display="block"; f.innerHTML='<div class="found"><span>Looking ...</span></div>';
+  T.invoke("discover").then(function(list){
+    if(!list.length){ f.innerHTML='<div class="found"><span>Nothing found. Is the server running, and is port 8766 (UDP) allowed through the firewall?</span></div>'; return; }
+    f.innerHTML=list.map(function(x,i){
+      var have=comps.some(function(c){return c.url.replace(/\/$/,"")===x.url;});
+      return '<div class="found"><div>'+esc(x.name)+' <span>'+esc(x.url)+(x.version?" · v"+esc(x.version):"")+'</span></div>'+
+        (have?'<span>added</span>':'<button data-a="'+i+'">Add</button>')+'</div>';
+    }).join("");
+    Array.prototype.forEach.call(f.querySelectorAll("[data-a]"),function(b){b.onclick=function(){
+      var x=list[+b.dataset.a]; comps.push({name:x.name,url:x.url}); paint(); b.outerHTML="<span>added</span>"; };});
+  }).catch(function(e){ f.innerHTML='<div class="found"><span>Search failed: '+esc(e)+'</span></div>'; });
+};
+$("save").onclick=function(){
+  T.invoke("save_all",{computers:comps,current:cur,host:$("host").checked,openOnStart:$("open").checked,autostart:$("auto").checked})
+    .then(function(){ say("Saved"); load(); }).catch(function(e){ say(String(e),true); });
+};
+$("show").onclick=function(){ T.invoke("open_display_cmd"); };
+load();
+</script></body></html>

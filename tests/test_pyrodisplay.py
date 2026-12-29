@@ -1,6 +1,7 @@
 import http.client
 import io
 import json
+import socket
 import os
 import shutil
 import struct
@@ -1120,6 +1121,75 @@ class LiveServerTests(unittest.TestCase):
         self.assertEqual(conn.getresponse().status, 400)
 
 
+class DesktopSupportTests(unittest.TestCase):
+    """Discovery over loopback, the quit route, and the supervisor's rollback."""
+
+    def test_discovery_roundtrip(self):
+        import discovery
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        resp = discovery.Responder(lambda: {"name": "Living Room", "port": 8765, "version": "2.0.0"}, port=port, host="127.0.0.1").start()
+        try:
+            found = discovery.discover(0.8, port=port, targets=("127.0.0.1",))
+        finally:
+            resp.stop()
+        self.assertEqual(found, [{"name": "Living Room", "port": 8765, "version": "2.0.0", "host": "127.0.0.1"}])
+
+    def test_discovery_ignores_junk_and_finds_nothing_quietly(self):
+        import discovery
+        self.assertEqual(discovery.discover(0.3, port=1, targets=("127.0.0.1",)), [])
+
+    def test_quit_route_is_loopback_only_and_stops_the_server(self):
+        app = pd.PyroDisplay(pd.Config(Path(tempfile.mkdtemp(dir=_TMP)) / "config.json"), demo=True)
+        stopped = threading.Event()
+        app.quit_server = stopped.set
+        server = pd.Server(("127.0.0.1", 0), pd.make_handler(app))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+            conn.request("POST", "/api/quit", "{}")
+            self.assertEqual(conn.getresponse().status, 200)
+            self.assertTrue(stopped.wait(2))
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+            conn.request("GET", "/api/discover")
+            self.assertEqual(conn.getresponse().status, 200)
+        finally:
+            server.shutdown()
+
+    def _load_supervisor(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("supervisor", Path(__file__).resolve().parent.parent / "desktop" / "runtime" / "supervisor.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_supervisor_rolls_back_a_build_that_keeps_failing(self):
+        sup = self._load_supervisor()
+        base = Path(tempfile.mkdtemp(dir=_TMP))
+        app = base / "app"
+        (app).mkdir()
+        (app / "marker").write_text("new")
+        (base / "app.prev").mkdir()
+        (base / "app.prev" / "marker").write_text("old")
+        (base / "app.pending").write_text("0")
+        logs = []
+        results = [sup.prepare(str(app), logs.append) for _ in range(4)]
+        self.assertEqual(results, [False, False, False, True])
+        self.assertEqual((app / "marker").read_text(), "old")
+        self.assertFalse((base / "app.pending").exists())
+        self.assertTrue(any("rolling back" in m for m in logs))
+
+    def test_supervisor_runs_server_once_and_reports_exit_code(self):
+        sup = self._load_supervisor()
+        base = Path(tempfile.mkdtemp(dir=_TMP))
+        (base / "app").mkdir()
+        (base / "app" / "pyrodisplay.py").write_text("import sys\nprint('hello')\nsys.exit(77)\n")
+        self.assertEqual(sup.main(["--base", str(base), "--once"]), 77)
+        self.assertIn("hello", (base / "pyrodisplay.log").read_text())
+
+
 class Version2Tests(unittest.TestCase):
     """Night schedule settings, countdowns, session recap, rarest unlock, QR and backup."""
 
@@ -1242,6 +1312,64 @@ class Version2Tests(unittest.TestCase):
         again = self.make_app()                                     # a different config dir: state file is shared per DATA_DIR
         again._load_state()
         self.assertEqual([g["id"] for g in again.recent_games], ids)
+
+    def test_icon_falls_back_to_the_community_page(self):
+        app = self.make_app()
+        app.ach_icons[(2694490, "ACH_TEMPLE")] = ""                      # the API schema gave no icon
+        app.steam.steam_id = lambda: "7656119"
+        xml = ("<playerstats><achievements><achievement closed='1'><apiname><![CDATA[ACH_TEMPLE]]></apiname>"
+               "<iconClosed><![CDATA[https://cdn.fastly.steamstatic.com/steamcommunity/public/images/apps/2694490/abc.jpg]]></iconClosed>"
+               "</achievement></achievements></playerstats>").encode()
+        jpg = b"\xff\xd8\xff" + b"0" * 20
+        calls = []
+        def fake_get(url, headers=None, timeout=8, limit=0):
+            calls.append(url)
+            if "steamcommunity.com/profiles" in url:
+                return xml
+            if url.endswith("/apps/2694490/abc.jpg") and "cdn.fastly" in url:
+                return jpg
+            raise OSError("not found")
+        old = pd.http_get
+        pd.http_get = fake_get
+        try:
+            path = app.ach_icon(2694490, "ACH_TEMPLE")
+            self.assertTrue(path and path.read_bytes() == jpg)
+            self.assertEqual(app.community_icons(2694490)["ACH_TEMPLE"].split("/")[-1], "abc.jpg")
+            self.assertEqual(sum("steamcommunity.com/profiles" in c for c in calls), 1)   # cached after the first lookup
+        finally:
+            pd.http_get = old
+
+    def test_profile_background_download_and_view(self):
+        app = self.make_app()
+        app.steam.steam_id = lambda: "7656119"
+        mp4 = b"\x00\x00\x00\x20ftypisom" + b"0" * 2000
+        jpg = b"\xff\xd8\xff" + b"1" * 50
+        app._api = lambda path, **kw: {"response": {"profile_background": {
+            "image_large": "items/1/abc.jpg", "movie_mp4_small": "items/1/abc_s.mp4", "movie_webm": "items/1/abc.webm"}}}
+        got = []
+        def fake_get(url, headers=None, timeout=8, limit=0):
+            got.append(url)
+            if url.endswith("abc.jpg"):
+                return jpg
+            if url.endswith("abc_s.mp4"):
+                return mp4
+            raise OSError("not found")
+        old = pd.http_get
+        pd.http_get = fake_get
+        try:
+            self.assertIsNone(app.profile_bg_view())                  # off until the setting asks for it
+            app.cfg.update_ui({"logo_bg": "profile"})
+            app.refresh_profile_bg()
+        finally:
+            pd.http_get = old
+        view = app.profile_bg_view()
+        self.assertEqual([x["type"] for x in view["video"]], ["video/mp4"])
+        self.assertEqual(view["image"], "/profilebg/image")
+        self.assertEqual((pd.DATA_DIR / "profilebg.mp4").read_bytes(), mp4)
+        self.assertEqual(app.snapshot()["profile_bg"]["image"], "/profilebg/image")
+        app.cfg.update_ui({"logo_bg": "aurora"})
+        self.assertIsNone(app.snapshot()["profile_bg"])
+        self.assertEqual(app.cfg.update_ui({"logo_bg": "rainbow"}), {})
 
     def test_qr_svg_and_backup_roundtrip(self):
         svg = pd.qr_svg("http://192.168.1.50:8765/settings")

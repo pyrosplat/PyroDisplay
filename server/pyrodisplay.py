@@ -27,12 +27,15 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import discovery
 import qrcodegen
 import updater
 
 log = logging.getLogger("pyrodisplay")
 
 APP_DIR = Path(__file__).resolve().parent
+if str(APP_DIR) not in sys.path:
+    sys.path.insert(0, str(APP_DIR))       # embedded Python builds do not add the script folder by themselves
 WEB_DIR = APP_DIR / "web"
 IS_WIN = sys.platform == "win32"
 if IS_WIN:
@@ -70,6 +73,7 @@ DEFAULTS = {
     "weather": False,                # weather scene on the idle screen (Open-Meteo, no key needed)
     "weather_place": "",             # a city or ZIP/postal code, for example "Austin, TX" or 78701
     "weather_units": "f",            # f | c
+    "logo_bg": "aurora",             # aurora | profile | off: background of the logo idle screen
     "boot_video": "",                # file name inside the videos folder
     "boot_video_fit": "cover",       # cover (fill, may crop) | contain (whole video, black bars)
     "intro_mark": "logo",            # logo | avatar (your Steam profile picture)
@@ -102,6 +106,7 @@ UI_CHOICES = {
     "landscape_rotation": (90, 270),
     "standby": ("dim_clock", "dark"),
     "idle_mode": ("rotate", "last_game", "logo"),
+    "logo_bg": ("aurora", "profile", "off"),
     "clock_24h": (True, False),
     "show_temps": (True, False),
     "show_ip": (True, False),
@@ -128,7 +133,7 @@ PUBLIC_CFG_KEYS = ("orientation", "landscape_rotation", "standby", "idle_mode",
                    "clock_24h", "show_temps", "show_ip", "theme", "boot_title", "boot_subtitle",
                    "boot_style", "boot_video", "boot_video_fit", "intro_mark", "font", "font_color",
                    "hourly_intro", "weather", "weather_units", "friends", "friend_alerts", "show_news", "show_downloads",
-                   "night_mode", "night_start", "night_end", "pixel_shift", "show_recap", "show_rarest", "show_qr", "countdowns")
+                   "night_mode", "night_start", "night_end", "pixel_shift", "show_recap", "show_rarest", "show_qr", "countdowns", "logo_bg")
 
 RECAP_MIN_MINUTES = 5          # shorter sessions get no recap
 COUNTDOWN_MAX = 6
@@ -931,7 +936,8 @@ def demo_svg(kind, title, variant):
 # Core
 # --------------------------------------------------------------------------
 ICON_HOSTS = ("https://cdn.fastly.steamstatic.com", "https://cdn.cloudflare.steamstatic.com",
-              "https://shared.fastly.steamstatic.com", "https://steamcdn-a.akamaihd.net")
+              "https://shared.fastly.steamstatic.com", "https://cdn.akamai.steamstatic.com",
+              "https://steamcdn-a.akamaihd.net", "https://media.steampowered.com")
 
 
 def ach_icon_urls(appid, icon):
@@ -1022,6 +1028,8 @@ class PyroDisplay:
         self.sgdb_ids = {}
         self.ach_icons = {}
         self._icon_warned = set()
+        self.profile_bg = {}             # {"image","mp4","webm": file names in DATA_DIR, "src": what they came from}
+        self._xml_icons = {}            # appid -> (time, {apiname: icon url}) from the Steam Community stats page
         self.timers = {"players": 0.0, "ach": 0.0, "profile": 0.0, "friends": 0.0, "downloads": 0.0, "news": 0.0}
         self.friends = {}              # steamid -> {id, name, avatar, state, gid, game}
         self.friend_ids, self.friend_ids_at = [], 0.0
@@ -1138,7 +1146,7 @@ class PyroDisplay:
             for a in data["game"]["availableGameStats"]["achievements"]:
                 out[a["name"]] = {"name": a.get("displayName") or a["name"],
                                   "desc": a.get("description") or "",
-                                  "icon": a.get("icon") or ""}
+                                  "icon": a.get("icon") or a.get("icongray") or ""}
         except (TypeError, KeyError):
             pass
         if out or key:
@@ -1432,6 +1440,26 @@ class PyroDisplay:
             return None
         return self._download(url, key)
 
+    def community_icons(self, appid):
+        """Achievement icon URLs from the public Steam Community stats page (needs a public profile). Cached; an
+        empty answer is retried after 10 minutes."""
+        stamp, found = self._xml_icons.get(appid, (0, {}))
+        if found or time.time() - stamp < 600:
+            return found
+        out, sid = {}, self.steam.steam_id()
+        if sid:
+            try:
+                text = http_get("https://steamcommunity.com/profiles/%s/stats/%d/?xml=1" % (sid, appid), timeout=10).decode("utf-8", "replace")
+            except (urllib.error.URLError, OSError):
+                text = ""
+            for block in re.findall(r"<achievement\b.*?</achievement>", text, re.S):
+                name = re.search(r"<apiname>(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?</apiname>", block, re.S)
+                icon = re.search(r"<iconClosed>(?:<!\[CDATA\[)?\s*(.*?)\s*(?:\]\]>)?</iconClosed>", block, re.S)
+                if name and icon and name.group(1) and icon.group(1):
+                    out[name.group(1)] = icon.group(1)
+        self._xml_icons[appid] = (time.time(), out)
+        return out
+
     def ach_icon(self, appid, api):
         key = "ach_%d_%s" % (appid, re.sub(r"[^A-Za-z0-9_.-]", "_", api))
         for cached in ART_DIR.glob(key + ".*"):
@@ -1441,6 +1469,13 @@ class PyroDisplay:
             got = self._download(url, key)
             if got:
                 return got
+        alt = self.community_icons(appid).get(api)          # newer games often have no usable icon in the API schema
+        if alt and alt != raw:
+            for url in ach_icon_urls(appid, alt):
+                got = self._download(url, key)
+                if got:
+                    return got
+        self.status["icon_error"] = "no icon for %s (app %s), schema icon: %r" % (api, appid, raw)
         if raw and (appid, api) not in self._icon_warned and len(self._icon_warned) < 20:
             self._icon_warned.add((appid, api))
             log.warning("could not load achievement icon for app %s (%s); schema icon value: %r", appid, api, raw)
@@ -1449,10 +1484,15 @@ class PyroDisplay:
     # ---- snapshot / loops ------------------------------------------------
     def profile_tick(self):
         interval = 6 * 3600 if self.profile.get("file") else 600
+        if self.cfg.get("logo_bg") == "profile" and not self.profile_bg and time.time() - self.timers.get("profile_bg", 0) > 300:
+            self.timers["profile_bg"] = time.time()         # just switched on (or the last try failed): fetch it soon
+            self.refresh_profile_bg()
         if time.time() - self.timers["profile"] < interval:
             return
         self.timers["profile"] = time.time()
         self.refresh_profile()
+        if self.cfg.get("logo_bg") == "profile":
+            self.refresh_profile_bg()
 
     def refresh_profile(self):
         """Steam name and profile picture from the official API (needs the API key and a SteamID)."""
@@ -1486,6 +1526,63 @@ class PyroDisplay:
                 info["file"] = fname
         with self.lock:
             self.profile = info
+
+    def refresh_profile_bg(self):
+        """The Steam profile background (animated when the profile has one), cached in DATA_DIR. Only runs when the
+        logo screen is set to use it."""
+        key, sid = self._key(), self.steam.steam_id()
+        if not key or not sid:
+            self.status["profile_bg"] = "needs a Steam API key and SteamID"
+            return
+        data = self._api("IPlayerService/GetProfileItemsEquipped/v1/", key=key, steamid=sid)
+        try:
+            bg = data["response"]["profile_background"]
+        except (TypeError, KeyError):
+            bg = None
+        if not isinstance(bg, dict):
+            self.profile_bg = {}
+            self.status["profile_bg"] = "no profile background is equipped (or the profile is private)"
+            return
+        wanted = {"image": bg.get("image_large"), "mp4": bg.get("movie_mp4_small") or bg.get("movie_mp4"),
+                  "webm": bg.get("movie_webm_small") or bg.get("movie_webm")}
+        src = json.dumps(wanted, sort_keys=True)
+        if self.profile_bg.get("src") == src and all((DATA_DIR / self.profile_bg[k]).is_file() for k in ("image", "mp4", "webm") if self.profile_bg.get(k)):
+            return
+        got = {"src": src}
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        for kind, rel in wanted.items():
+            rel = str(rel or "").strip().lstrip("/")
+            if not rel or not re.fullmatch(r"[A-Za-z0-9_./-]{1,200}", rel) or ".." in rel:
+                continue
+            ext = {"image": ".jpg", "mp4": ".mp4", "webm": ".webm"}[kind]
+            for host in ICON_HOSTS:
+                try:
+                    blob = http_get("%s/steamcommunity/public/images/%s" % (host, rel), timeout=30, limit=40 * 1024 * 1024)
+                except (urllib.error.URLError, OSError):
+                    continue
+                ok = looks_like_image(blob) if kind == "image" else (len(blob) > 1024 and (blob[4:8] == b"ftyp" if kind == "mp4" else blob[:4] == b"\x1a\x45\xdf\xa3"))
+                if not ok:
+                    continue
+                fname = "profilebg" + ext if kind != "image" else "profilebg" + ext_for(blob)
+                for old in DATA_DIR.glob("profilebg." + fname.split(".")[-1]):
+                    old.unlink(missing_ok=True)
+                tmp = DATA_DIR / (fname + ".tmp")
+                tmp.write_bytes(blob)
+                os.replace(tmp, DATA_DIR / fname)
+                got[kind] = fname
+                break
+        self.profile_bg = got if any(k in got for k in ("image", "mp4", "webm")) else {}
+        self.status["profile_bg"] = "ok" if self.profile_bg else "could not download the background"
+
+    def profile_bg_view(self):
+        """What the display needs to show the cached profile background, or None."""
+        if self.cfg.get("logo_bg") != "profile" or not self.profile_bg:
+            return None
+        pb = self.profile_bg
+        sources = [{"src": "/profilebg/" + k, "type": t} for k, t in (("mp4", "video/mp4"), ("webm", "video/webm")) if pb.get(k)]
+        if not sources and not pb.get("image"):
+            return None
+        return {"video": sources, "image": "/profilebg/image" if pb.get("image") else None, "v": hash(pb.get("src")) & 0xffff}
 
     # ---- friends ---------------------------------------------------------
     def fetch_friend_ids(self):
@@ -1865,7 +1962,7 @@ class PyroDisplay:
             else:
                 temps = dict(self.temps)
         return {"v": self.web_version, "demo": self.demo, "cfg": cfg, "game": game,
-                "font_faces": font_faces(cfg.get("font")), "rarest": rarest, "friends": friends, "news": news, "download": download, "weather": weather,
+                "font_faces": font_faces(cfg.get("font")), "profile_bg": self.profile_bg_view(), "rarest": rarest, "friends": friends, "news": news, "download": download, "weather": weather,
                 "last": last, "recent": recent, "temps": temps, "addr": self.address(),
                 "avatar": bool(self.demo or self.avatar_path())}
 
@@ -1961,6 +2058,12 @@ class PyroDisplay:
                 self.status["update"] = "check failed: %s" % exc
                 log.warning("update check failed: %s", exc)
             time.sleep(self.update_interval())
+
+    def quit_server(self):
+        """Stop for good: exit code 77 tells the launcher (supervisor.py) not to restart us."""
+        log.info("quit requested")
+        logging.shutdown()
+        os._exit(77)
 
     def update_interval(self):
         """Seconds between update checks: update_check_minutes, kept between 5 minutes and 1 day."""
@@ -2171,6 +2274,8 @@ def make_handler(app):
                 return self._json(app.with_clock(app.snapshot()))
             if path == "/api/status":
                 return self._json(self._status())
+            if path == "/api/discover":
+                return self._json({"computers": discovery.discover(1.0)})
             if path == "/api/backup":
                 body = json.dumps(backup_payload(app), indent=2).encode()
                 self.send_response(200)
@@ -2207,6 +2312,14 @@ def make_handler(app):
             m = FONT_ROUTE.match(path)
             if m:
                 return self._font(m.group(1), urllib.parse.unquote(m.group(2)))
+            if path.startswith("/profilebg/"):
+                kind = path.rsplit("/", 1)[-1]
+                fname = app.profile_bg.get(kind) if kind in ("image", "mp4", "webm") else None
+                if not fname or not (DATA_DIR / fname).is_file():
+                    return self._send(404, b"no background", "text/plain")
+                if kind == "image":
+                    return self._file(DATA_DIR / fname, "max-age=3600")
+                return self._ranged(DATA_DIR / fname, "video/mp4" if kind == "mp4" else "video/webm", "max-age=3600")
             if path == "/avatar":
                 if app.demo:
                     return self._send(200, demo_svg("avatar", "x", ""), "image/svg+xml", "max-age=60")
@@ -2235,8 +2348,15 @@ def make_handler(app):
             match = next((v for v in list_videos() if v["name"] == name), None)
             if not match:
                 return self._send(404, b"not found", "text/plain")
-            path = video_dir() / match["name"]
-            size = match["size"]
+            return self._ranged(video_dir() / match["name"], VIDEO_EXTS[(video_dir() / match["name"]).suffix.lower()], "no-cache")
+
+        def _ranged(self, path, ctype, cache):
+            try:
+                size = Path(path).stat().st_size
+            except OSError:
+                return self._send(404, b"not found", "text/plain")
+            if size <= 0:
+                return self._send(404, b"not found", "text/plain")
             start, end, code = 0, size - 1, 200
             header = self.headers.get("Range", "").strip()
             if header:
@@ -2253,12 +2373,12 @@ def make_handler(app):
                 code = 206
             length = end - start + 1
             self.send_response(code)
-            self.send_header("Content-Type", VIDEO_EXTS[path.suffix.lower()])
+            self.send_header("Content-Type", ctype)
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(length))
             if code == 206:
                 self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
-            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Cache-Control", cache)
             self.end_headers()
             try:
                 with open(path, "rb") as fh:
@@ -2374,6 +2494,12 @@ def make_handler(app):
 
         def do_POST(self):
             route = urllib.parse.urlparse(self.path).path
+            if route == "/api/quit":                       # used by the desktop app's Quit; this computer only
+                if self.client_address[0] not in ("127.0.0.1", "::1"):
+                    return self._json({"error": "this computer only"}, 403)
+                self._json({"ok": True})
+                threading.Timer(0.3, app.quit_server).start()
+                return
             if route == "/api/video":
                 return self._upload_video()
             if route == "/api/font":
@@ -2440,6 +2566,8 @@ def make_handler(app):
                 "steamgriddb_key_set": bool((app.cfg.get("steamgriddb_key") or "").strip()),
                 "game": app.game["name"] if app.game else None,
                 "api_error": app.status.get("api_error"),
+                "icon_error": app.status.get("icon_error"),
+                "profile_bg": app.status.get("profile_bg"),
                 "version": app.version,
                 "update": app.status.get("update"),
                 "addr": app.address(),
@@ -2517,6 +2645,11 @@ def main(argv=None):
     app.port = port
     server = Server(("0.0.0.0", port), make_handler(app))
     app.run_loops()
+    try:
+        app.responder = discovery.Responder(lambda: {"name": app.cfg.get("boot_title") or "PyroDisplay", "port": app.port,
+                                                     "version": app.version}).start()
+    except OSError as exc:
+        log.info("discovery off (%s)", exc)
     log.info("PyroDisplay listening on port %d%s", port, " (demo mode)" if args.demo else "")
     try:
         server.serve_forever()

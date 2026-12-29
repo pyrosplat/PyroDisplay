@@ -10,12 +10,16 @@ Steam Machine (Bazzite)  --  LAN  -->  Raspberry Pi  -->  8.8" 480x1920 display
 
 ## You need
 
-- Bazzite / any systemd Linux, or Windows 10/11, with Python 3.8+
+- Bazzite / any systemd Linux, or Windows 10/11 (Python 3.8+ only for the script installs)
 - Raspberry Pi 3B or newer, fresh Raspberry Pi OS Lite
 - A free [Steam Web API key](https://steamcommunity.com/dev/apikey) and a public Steam profile (game details public)
 - Optional: [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api) for non-Steam game art
 
 ## Install
+
+**Easiest: the desktop app** (Windows or Linux). Download it from the [latest Release](https://github.com/pyrosplat/PyroDisplay/releases/latest): `PyroDisplay_x.y.z_x64-setup.exe` for Windows, `.deb` or `.AppImage` for Linux (use the AppImage on Bazzite). It needs no Python on Windows. It runs the server, sits in the system tray, starts at login if you tick it, and lets you switch between your computers ("Find computers on my network"). Allow it through the firewall when asked. Windows may warn about an unknown publisher because the installer is not code-signed. Use either the app or the scripts below on one PC, not both.
+
+**Or with scripts:**
 
 **PC (Bazzite / Linux):**
 
@@ -42,7 +46,7 @@ sudo reboot
 
 Optional on the Pi: `sudo bash ./pi/boot-splash.sh` swaps the boot text for a looping animation (`--remove` undoes it).
 
-Give both devices a DHCP reservation. Windows temps come from MSI Afterburner (left running); without it they are hidden.
+Give your devices a DHCP reservation. Windows temps come from MSI Afterburner (left running); without it they are hidden.
 
 ## Use
 
@@ -56,11 +60,12 @@ Give both devices a DHCP reservation. Windows temps come from MSI Afterburner (l
 - 8 themes, 5 startup animations (or your own video), 12 fonts or your own
 - Friends online with cards, popups and a "WITH" chip (names show on screen; turn off if others can see)
 - Idle screens: recent games (last 5), weather, countdowns, rarest achievement, QR code to open settings
+- Logo screen background: animated aurora (default), your Steam profile background (animated ones play), or plain
 - Session recap after games of 5+ minutes
 - Night mode (dim or dark on a schedule) and pixel shift against burn-in
 - Settings backup and restore (display settings only, never keys)
 
-Weather uses Open-Meteo (no key); set a city or ZIP in Settings. Preview any screen with `/?preview=countdown`, `rarest`, `qr`, `recap`, `night`, `weather` or `friends`.
+Weather uses Open-Meteo (no key); set a city or ZIP in Settings. Preview any screen with `/?preview=countdown`, `rarest`, `qr`, `recap`, `night`, `weather`, `logo` or `friends`.
 
 Custom logo: put `logo.svg` or `logo.png` in `~/.local/share/pyrodisplay/` (Windows: `%LOCALAPPDATA%\PyroDisplay\`). Videos: MP4 (H.264), 5-15 s, under 20 MB, made for your screen shape. Non-Steam games: add them to Steam.
 

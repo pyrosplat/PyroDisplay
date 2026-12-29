@@ -244,6 +244,26 @@ html.night #dock{opacity:0}
 html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opacity:.7}
 #stage>section,#cclock,#cdate{translate:var(--px,0) var(--py,0)}
 
+/* logo screen background: animated aurora, the Steam profile background, or none */
+.logo-bg{position:absolute;inset:0;overflow:hidden;z-index:0}
+.logo-bg::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 50%,rgba(4,6,10,.15),rgba(4,6,10,.7))}
+.logo-bg video,.logo-bg>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+.i-logo>.mark,.i-logo>.name{position:relative;z-index:1}
+.aurora{position:absolute;inset:0}
+.aurora i{position:absolute;border-radius:50%;will-change:transform}
+.aurora i:nth-child(1){left:-25%;top:-40%;width:95%;height:110%;background:radial-gradient(circle,rgba(var(--accent),.5),transparent 66%);animation:au1 19s ease-in-out infinite alternate}
+.aurora i:nth-child(2){right:-30%;bottom:-45%;width:90%;height:110%;background:radial-gradient(circle,rgba(168,110,255,.38),transparent 66%);animation:au2 24s ease-in-out infinite alternate}
+.aurora i:nth-child(3){left:20%;top:15%;width:60%;height:70%;background:radial-gradient(circle,rgba(52,211,153,.24),transparent 66%);animation:au3 30s ease-in-out infinite alternate}
+.aurora::before{content:"";position:absolute;inset:0;opacity:.55;animation:twinkle 7s ease-in-out infinite alternate;
+  background-image:radial-gradient(1.6px 1.6px at 8% 22%,#fff,transparent),radial-gradient(1.2px 1.2px at 21% 71%,#cfe,transparent),radial-gradient(1.8px 1.8px at 34% 38%,#fff,transparent),
+    radial-gradient(1.2px 1.2px at 47% 84%,#fff,transparent),radial-gradient(1.6px 1.6px at 58% 15%,#dde,transparent),radial-gradient(1.2px 1.2px at 72% 58%,#fff,transparent),
+    radial-gradient(1.8px 1.8px at 84% 27%,#fff,transparent),radial-gradient(1.2px 1.2px at 93% 79%,#cfe,transparent),radial-gradient(1.4px 1.4px at 66% 92%,#fff,transparent),radial-gradient(1.4px 1.4px at 15% 52%,#fff,transparent)}
+@keyframes au1{to{transform:translate(32%,28%) scale(1.18)}}
+@keyframes au2{to{transform:translate(-30%,-22%) scale(1.2)}}
+@keyframes au3{to{transform:translate(22%,-18%) scale(.85)}}
+@keyframes twinkle{from{opacity:.25}to{opacity:.7}}
+.i-logo.bg-profile .aurora,.i-logo.bg-off .logo-bg{display:none}
+
 /* ---------- boot intro (styles: pulse, neon, glitch, warp, minimal, or the user's own video) ---------- */
 #boot{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;overflow:hidden}
 #boot.on{transition:opacity .2s ease,visibility 0s}
@@ -458,7 +478,7 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
 .landscape .i-text{position:absolute;width:auto;left:70px;right:auto;top:auto;bottom:62px;text-align:left;max-width:1100px}
 .landscape.std .i-text{bottom:80px}
 .landscape .i-title{font-size:70px;-webkit-line-clamp:2}
-.landscape .i-logo{flex-direction:row;gap:70px}
+.landscape .i-logo{flex-direction:row;gap:70px;justify-content:flex-start;padding-left:9%}
 .landscape .i-logo .name{margin-top:0}
 .landscape #boot{flex-direction:row;flex-wrap:wrap;gap:0 60px}
 .landscape #boot .b-title{margin-top:0}
@@ -673,8 +693,13 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
 .landscape #i-friends{justify-content:flex-end;padding:22px 60px 72px}
 .landscape #i-friends .f-head{position:absolute;left:60px;top:28px;margin:0;text-align:left}
 .landscape .f-list.rich{display:flex;flex-direction:row;flex:none;height:258px;justify-content:center;gap:14px}
-.landscape .f-card{flex:1 1 0;max-width:440px;max-height:none;border-radius:22px}
+.landscape .f-card,.landscape .f-list:not(.scroll) .f-card.nodetail{flex:1 1 0;max-width:480px;max-height:none;border-radius:22px}
 .landscape .fc-in{padding:14px 18px;gap:8px}
+.landscape .f-list.n4 .fc-head .av,.landscape .f-list.n5 .fc-head .av{width:50px;height:50px}
+.landscape .f-list.n4 .fc-head .nm,.landscape .f-list.n5 .fc-head .nm{font-size:23px}
+.landscape .f-list.n4 .fc-head .st,.landscape .f-list.n5 .fc-head .st{font-size:15px}
+.landscape .f-list.n4 .fc-head .lvl,.landscape .f-list.n5 .fc-head .lvl{min-width:40px;height:40px}
+.landscape .f-list.n4 .fc-in,.landscape .f-list.n5 .fc-in{padding:12px 14px}
 .landscape .fc-head .av{width:64px;height:64px}
 .landscape .fc-head .nm{font-size:27px}
 .landscape .fc-head .st{font-size:17px}
@@ -718,6 +743,7 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
       <div class="i-text"><div class="i-label" id="i-label"></div><h2 class="i-title" id="i-title"></h2><div class="i-news" id="i-news"></div></div>
     </div>
     <div class="i-scene i-logo" id="i-logo">
+      <div class="logo-bg"><div class="aurora"><i></i><i></i><i></i></div><img id="lb-img" alt=""><video id="lb-video" muted loop playsinline preload="auto"></video></div>
       <div class="mark"><i class="pulse"></i><i class="pulse p2"></i><i class="pulse p3"></i><img id="i-mark" src="/logo" alt=""></div>
       <div class="name" id="i-name"></div>
     </div>
@@ -816,7 +842,7 @@ var params=new URLSearchParams(location.search);
 var preview=params.get("preview");
 var stage=$("#stage");
 var S=null, offset=0, tz=0, standby=true, firstState=true, introPlaying=false;
-var artIdx=0, lastMsg=0, es=null, idleScene=(["friends","weather","countdown","rarest","qr"].indexOf(params.get("preview"))>=0?params.get("preview"):"art"), idleTimer=null, achQueue=[], achBusy=false, loadedVersion=null;
+var artIdx=0, lastMsg=0, es=null, idleScene=(["friends","weather","countdown","rarest","qr","logo"].indexOf(params.get("preview"))>=0?params.get("preview"):"art"), idleTimer=null, achQueue=[], achBusy=false, loadedVersion=null;
 
 function pad(n){return n<10?"0"+n:""+n}
 function serverNow(){return Date.now()+offset}
@@ -838,7 +864,20 @@ function fmtDur(sec){
   sec=Math.max(0,Math.floor(sec)); var h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
   return h>0 ? h+":"+pad(m)+":"+pad(s) : m+":"+pad(s);
 }
-function setSrc(img,url){ if(img.getAttribute("data-src")!==url){img.setAttribute("data-src",url);img.src=url;} }
+function setSrc(img,url){
+  if(img.getAttribute("data-src")!==url){
+    img.setAttribute("data-src",url); img.removeAttribute("data-try"); img.src=url;
+    if(String(url).indexOf("/ach/")===0 && !img._retry){      // achievement icons: the server may still be fetching them, so try again a few times
+      img._retry=1;
+      img.addEventListener("error",function(){
+        var n=(+img.getAttribute("data-try")||0), u=img.getAttribute("data-src");
+        if(n>=5||String(u).indexOf("/ach/")!==0) return;
+        img.setAttribute("data-try",n+1);
+        setTimeout(function(){ if(img.getAttribute("data-src")===u) img.src=u+(u.indexOf("?")<0?"?":"&")+"r="+(n+1); },5000*(n+1));
+      });
+    }
+  }
+}
 
 /* ---------- sizing / rotation ----------
    The stage is sized to the screen's own shape so it always fills the whole screen.
@@ -1088,6 +1127,7 @@ function renderIdle(){
   if(want==="weather"&&order.indexOf("weather")<0) want=order[0];
   setOn("#i-art",want==="art"); setOn("#i-logo",want==="logo"); setOn("#i-friends",want==="friends"); setOn("#i-weather",want==="weather");
   setOn("#i-count",want==="countdown"); setOn("#i-rarest",want==="rarest"); setOn("#i-qr",want==="qr");
+  paintLogoBg(want==="logo");
   if(want==="friends") paintFriends(fl);
   if(want==="weather") paintWeather();
   if(want==="countdown") paintCount();
@@ -1339,6 +1379,30 @@ function showRecap(r,force){
     $("#rc-rare-pct").textContent=r.rare.pct==null?"":r.rare.pct+"% of players"; }
   clearTimeout(recapTimer); setOn("#recap",true);
   recapTimer=setTimeout(hideRecap,14000);
+}
+
+/* ---------- logo screen background ---------- */
+var lbKey="";
+function paintLogoBg(active){
+  var mode=(S&&S.cfg&&S.cfg.logo_bg)||"aurora", pb=S&&S.profile_bg;
+  var el=$("#i-logo"), v=$("#lb-video"), im=$("#lb-img");
+  var use=(mode==="profile"&&pb)?"profile":(mode==="off"?"off":"aurora");
+  el.classList.toggle("bg-profile",use==="profile"); el.classList.toggle("bg-off",use==="off");
+  if(use==="profile"){
+    var key=JSON.stringify(pb);
+    if(key!==lbKey){
+      lbKey=key;
+      if(pb.image){ im.src=pb.image+"?v="+pb.v; im.style.display="block"; } else im.style.display="none";
+      if(pb.video&&pb.video.length){
+        v.innerHTML=pb.video.map(function(x){ return '<source src="'+esc(x.src)+'?v='+pb.v+'" type="'+esc(x.type)+'">'; }).join("");
+        v.style.display="block"; v.load();
+      } else { v.innerHTML=""; v.style.display="none"; }
+    }
+    if(active&&pb.video&&pb.video.length){ var pr=v.play(); if(pr&&pr.catch) pr.catch(function(){}); }
+    else { try{ v.pause(); }catch(e){} }          // paused while another screen is showing, to save the Pi's CPU
+  } else if(lbKey){
+    lbKey=""; try{ v.pause(); }catch(e){} v.innerHTML=""; v.style.display="none"; im.style.display="none";
+  }
 }
 
 /* ---------- weather ---------- */
