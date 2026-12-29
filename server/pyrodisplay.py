@@ -942,7 +942,19 @@ ICON_HOSTS = ("https://cdn.fastly.steamstatic.com", "https://cdn.cloudflare.stea
               "https://steamcdn-a.akamaihd.net", "https://media.steampowered.com")
 
 
+ASSET_HOST = "https://shared.akamai.steamstatic.com"      # newer games' icons live here, under community_assets/
+
+
 def ach_icon_urls(appid, icon):
+    urls = _ach_icon_urls(appid, icon)
+    m = re.search(r"/apps/(\d+)/([0-9a-fA-F]{20,})\.(?:jpg|png)", urls[0]) if urls else None
+    if m:                                                # the path GameHUD uses, which works for newer games
+        first = "%s/community_assets/images/apps/%s/%s.jpg" % (ASSET_HOST, m.group(1), m.group(2))
+        urls = [first] + [u for u in urls if u != first]
+    return urls
+
+
+def _ach_icon_urls(appid, icon):
     """Candidate URLs for an achievement icon. The schema gives a full URL for older games but only a
     bare hash (or an apps/<id>/<hash>.jpg path) for newer ones, and Steam has moved CDN hosts over time."""
     icon = str(icon or "").strip()
@@ -1025,6 +1037,7 @@ class PyroDisplay:
         self.art_locks = {}
         self.art_fail = {}
         self.schema = {}
+        self.schema_miss = {}
         self.pct = {}
         self.names = {}
         self.sgdb_ids = {}
@@ -1141,6 +1154,8 @@ class PyroDisplay:
     def get_schema(self, appid):
         if appid in self.schema:
             return self.schema[appid]
+        if time.time() - self.schema_miss.get(appid, 0) < 600:
+            return {}
         key = self._key()
         out = {}
         data = self._api("ISteamUserStats/GetSchemaForGame/v2/", key=key, appid=appid, l="english") if key else None
@@ -1151,8 +1166,10 @@ class PyroDisplay:
                                   "icon": a.get("icon") or a.get("icongray") or ""}
         except (TypeError, KeyError):
             pass
-        if out or key:
+        if out:
             self.schema[appid] = out
+        elif key:
+            self.schema_miss[appid] = time.time()          # empty answer: try again later instead of caching nothing forever
         return out
 
     def get_global_pct(self, appid):
@@ -1442,6 +1459,19 @@ class PyroDisplay:
             return None
         return self._download(url, key)
 
+    def icon_diagnosis(self, appid, api):
+        """What the server would try for one achievement icon, and what each address answered."""
+        raw = self.ach_icons.get((appid, api)) or (self.get_schema(appid).get(api) or {}).get("icon", "")
+        tries = []
+        for url in ach_icon_urls(appid, raw)[:8]:
+            try:
+                data = http_get(url, timeout=8)
+                tries.append({"url": url, "result": "image" if looks_like_image(data) else "not an image (%d bytes)" % len(data)})
+            except (urllib.error.URLError, OSError) as exc:
+                tries.append({"url": url, "result": str(exc)[:120]})
+        return {"appid": appid, "api": api, "schema_icon": raw, "schema_entries": len(self.schema.get(appid, {})),
+                "tries": tries, "community_icon": self.community_icons(appid).get(api)}
+
     def community_icons(self, appid):
         """Achievement icon URLs from the public Steam Community stats page (needs a public profile). Cached; an
         empty answer is retried after 10 minutes."""
@@ -1467,6 +1497,10 @@ class PyroDisplay:
         for cached in ART_DIR.glob(key + ".*"):
             return cached
         raw = self.ach_icons.get((appid, api))
+        if not raw:                                       # e.g. after a restart, when the rarest achievement came from the saved state
+            raw = (self.get_schema(appid).get(api) or {}).get("icon", "")
+            if raw:
+                self.ach_icons[(appid, api)] = raw
         for url in ach_icon_urls(appid, raw):
             got = self._download(url, key)
             if got:
@@ -2344,6 +2378,9 @@ def make_handler(app):
             m = ACH_ROUTE.match(path)
             if m:
                 return self._ach(int(m.group(1)), urllib.parse.unquote(m.group(2)))
+            m = re.match(r"^/api/icondebug/(\d+)/([^/]+)$", path)
+            if m:
+                return self._json(app.icon_diagnosis(int(m.group(1)), urllib.parse.unquote(m.group(2))))
             self._send(404, b"not found", "text/plain")
 
         def _video(self, name):

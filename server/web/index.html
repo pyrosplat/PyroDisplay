@@ -871,6 +871,7 @@ function fmtDur(sec){
   sec=Math.max(0,Math.floor(sec)); var h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60;
   return h>0 ? h+":"+pad(m)+":"+pad(s) : m+":"+pad(s);
 }
+var STAR_ICON="data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="#fff" fill-opacity=".9" d="M32 7l7.4 15 16.6 2.4-12 11.7 2.8 16.5L32 44.8 17.2 52.6 20 36.1 8 24.4 24.6 22z"/></svg>');
 function setSrc(img,url){
   if(img.getAttribute("data-src")!==url){
     img.setAttribute("data-src",url); img.removeAttribute("data-try"); img.src=url;
@@ -878,7 +879,8 @@ function setSrc(img,url){
       img._retry=1;
       img.addEventListener("error",function(){
         var n=(+img.getAttribute("data-try")||0), u=img.getAttribute("data-src");
-        if(n>=5||String(u).indexOf("/ach/")!==0) return;
+        if(String(u).indexOf("/ach/")!==0) return;
+        if(n>=5){ if(img.getAttribute("data-fb")!=="1"){ img.setAttribute("data-fb","1"); img.src=STAR_ICON; } return; }   // give up: show a star, not a broken image
         img.setAttribute("data-try",n+1);
         setTimeout(function(){ if(img.getAttribute("data-src")===u) img.src=u+(u.indexOf("?")<0?"?":"&")+"r="+(n+1); },5000*(n+1));
       });

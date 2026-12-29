@@ -848,6 +848,15 @@ class FriendsTests(unittest.TestCase):
         self.assertEqual(pd.ach_icon_urls(5, "../../etc/passwd"), [])
         self.assertEqual(pd.ach_icon_urls(5, ""), [])
 
+    def test_real_hash_icons_try_the_community_assets_host_first(self):
+        h = "a" * 40
+        want = "https://shared.akamai.steamstatic.com/community_assets/images/apps/2694490/%s.jpg" % h
+        self.assertEqual(pd.ach_icon_urls(2694490, h)[0], want)
+        full = "https://cdn.fastly.steamstatic.com/steamcommunity/public/images/apps/2694490/%s.jpg" % h
+        urls = pd.ach_icon_urls(2694490, full)
+        self.assertEqual(urls[0], want)
+        self.assertIn(full, urls)
+
     def test_achievement_icon_falls_back_across_hosts(self):
         app, _ = self.make_app()
         app.ach_icons[(7, "A")] = "deadbeef"
@@ -1377,6 +1386,41 @@ class Version2Tests(unittest.TestCase):
         app.cfg.update_ui({"logo_bg": "aurora"})
         self.assertIsNone(app.snapshot()["profile_bg"])
         self.assertEqual(app.cfg.update_ui({"logo_bg": "rainbow"}), {})
+
+    def test_icon_is_found_after_restart_from_the_schema(self):
+        app = self.make_app()
+        app.schema_miss.clear()
+        calls = []
+        def fake_api(path, **kw):
+            calls.append(path)
+            return {"game": {"availableGameStats": {"achievements": [{"name": "FRX", "displayName": "X", "icon": "abc123"}]}}}
+        app._api = fake_api
+        got = []
+        def fake_dl(url, key, headers=None):
+            got.append(url)
+            return None
+        app._download = fake_dl
+        app._xml_icons[9] = (time.time(), {})
+        self.assertIsNone(app.ach_icon(9, "FRX"))             # ach_icons is empty, as after a restart
+        self.assertTrue(any(u.endswith("/steamcommunity/public/images/apps/9/abc123.jpg") for u in got))
+        old = pd.http_get
+        pd.http_get = lambda url, **kw: (_ for _ in ()).throw(OSError("offline"))
+        try:
+            diag = app.icon_diagnosis(9, "FRX")
+        finally:
+            pd.http_get = old
+        self.assertEqual(diag["schema_icon"], "abc123")
+        self.assertEqual(diag["tries"][0]["result"], "offline")
+
+    def test_empty_schema_is_retried_later(self):
+        app = self.make_app()
+        app._api = lambda path, **kw: None
+        self.assertEqual(app.get_schema(7), {})
+        self.assertNotIn(7, app.schema)
+        app._api = lambda path, **kw: {"game": {"availableGameStats": {"achievements": [{"name": "A", "icon": "h"}]}}}
+        self.assertEqual(app.get_schema(7), {})                # still inside the 10 minute pause
+        app.schema_miss[7] = 0
+        self.assertIn("A", app.get_schema(7))
 
     def test_qr_svg_and_backup_roundtrip(self):
         svg = pd.qr_svg("http://192.168.1.50:8765/settings")
