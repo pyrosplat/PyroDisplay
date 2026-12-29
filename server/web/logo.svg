@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <!-- Generic default mark. Drop your own logo.svg / logo.png into ~/.local/share/pyrodisplay/ to replace it. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="78" fill="none" stroke="url(#g)" stroke-width="10" stroke-linecap="round" stroke-dasharray="380 110" transform="rotate(-70 100 100)"/>
+  <circle cx="100" cy="100" r="46" fill="none" stroke="#e8f1ff" stroke-opacity=".85" stroke-width="6"/>
+  <circle cx="100" cy="100" r="16" fill="url(#g)"/>
+  <circle cx="162" cy="58" r="9" fill="#e8f1ff"/>
+</svg>

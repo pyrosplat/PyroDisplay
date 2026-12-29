@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>PyroDisplay settings</title>
+<style>
+:root{color-scheme:dark;--acc:#38bdf8;--bgc:#0b0e14;--fg:#e8edf5;--fg2:color-mix(in srgb,var(--fg) 78%,#0b0e14);--dim:color-mix(in srgb,var(--fg) 52%,#0b0e14);
+  --font:"Noto Sans","Liberation Sans","DejaVu Sans",Arial,sans-serif;--w:560px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(120% 50% at 50% 0%,color-mix(in srgb,var(--acc) 16%,transparent),transparent 70%),var(--bgc);background-attachment:fixed;color:var(--fg);font-family:var(--font);padding:0 16px 96px;transition:background .3s}
+button,select,input{font-family:inherit}
+main{max-width:var(--w);margin:0 auto}
+header{position:sticky;top:0;z-index:5;margin:0 -16px 14px;padding:14px 16px 10px;background:color-mix(in srgb,var(--bgc) 94%,transparent);border-bottom:1px solid color-mix(in srgb,var(--acc) 18%,#1d2532)}
+.hrow{max-width:var(--w);margin:0 auto;display:flex;align-items:center;gap:12px}
+h1{font-size:22px;margin:0;flex:1}
+#savepill{font-size:13px;padding:4px 10px;border-radius:999px;background:#12301f;color:#6ee7a0;opacity:0;transition:opacity .25s}
+#savepill.show{opacity:1}#savepill.err{background:#3a1519;color:#ff8a8a}
+#pills{max-width:var(--w);margin:8px auto 0;display:flex;flex-wrap:wrap;gap:6px}
+.pill{font-size:12px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--acc) 10%,#1a2232);color:var(--fg2);white-space:nowrap}
+.pill.ok{color:#6ee7a0}.pill.warn{background:#3a2e12;color:#fbbf24}
+details.sec{background:color-mix(in srgb,var(--acc) 4%,#141a24);border:1px solid color-mix(in srgb,var(--acc) 12%,#232c3b);border-radius:14px;margin-bottom:10px}
+details.sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:0 18px;min-height:58px;-webkit-tap-highlight-color:transparent}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg2);margin:0;font-weight:600;white-space:nowrap}
+.sum{margin-left:auto;color:var(--dim);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+details.sec>summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--dim);border-bottom:2px solid var(--dim);transform:rotate(45deg);margin:-3px 2px 0 4px;transition:transform .15s}
+details.sec[open]>summary::after{transform:rotate(-135deg);margin-top:3px}
+details.sec[open]>summary .sum{display:none}
+.body{padding:0 18px 12px}
+.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 0;border-bottom:1px solid #1d2532}
+.row:last-child{border-bottom:0}
+.lab{flex:1 1 190px;min-width:0}
+.ctl{flex:0 1 auto;display:flex;align-items:center;gap:8px}
+select,input[type=text]{background:#0b0e14;color:var(--fg);border:1px solid #2b3647;border-radius:8px;padding:9px 10px;font-size:15px;min-height:42px;max-width:100%}
+input[type=text]{width:220px}
+button.mini,label.mini{display:inline-flex;align-items:center;background:#1d2736;color:var(--fg);border:1px solid #2b3647;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer;min-height:42px;text-decoration:none}
+button.mini:hover,label.mini:hover{background:#26334a}
+button.mini.danger{color:#ffb4b4}
+.hint{color:var(--dim);font-size:13px;margin-top:2px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;padding:6px 0 10px}
+.tile{position:relative;background:#0f141d;border:1px solid #2b3647;border-radius:10px;display:flex;flex-direction:column;align-items:stretch;overflow:hidden}
+.tile.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset;background:color-mix(in srgb,var(--acc) 14%,#0f141d)}
+.tile .pick{all:unset;box-sizing:border-box;cursor:pointer;padding:12px 10px 6px;text-align:center;font-size:15px;color:var(--fg);display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.tile .pv{font-size:12px;color:var(--dim);text-align:center;padding:2px 0 9px;text-decoration:none}
+.tile .pv:hover{color:var(--fg)}
+.tile.sw{flex-direction:row;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 10px;cursor:pointer;color:var(--fg);font:inherit;font-size:15px}
+.tile.sw i{width:16px;height:16px;border-radius:50%;border:1px solid #ffffff33;flex:none}
+.tile.hide{display:none}
+.tile.fnt{min-height:54px;padding:0 8px;cursor:pointer;color:var(--fg);font-size:18px;text-align:center;justify-content:center}
+.tile.fnt small{display:block;font:12px var(--font);color:var(--dim);margin-top:1px}
+.swatches{display:flex;flex-wrap:wrap;gap:10px;padding:6px 0 10px}
+.sw2{width:44px;height:44px;border-radius:50%;border:2px solid #2b3647;cursor:pointer;padding:0;position:relative;background:#0f141d;color:var(--fg);font-size:11px;line-height:1.1}
+.sw2.on{border-color:var(--acc);box-shadow:0 0 0 2px #0b0e14,0 0 0 4px var(--acc)}
+.sw2 span{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;font-size:11px;color:var(--dim);white-space:nowrap}
+.swatches{padding-bottom:26px}
+input[type=color]{width:44px;height:44px;border:2px solid #2b3647;border-radius:50%;padding:0;background:none;cursor:pointer}
+#fprev{background:#04060a;border:1px solid #232c3b;border-radius:10px;padding:14px 16px;margin:6px 0 4px;overflow:hidden}
+#fprev .big{font-size:34px;line-height:1.1;letter-spacing:.06em}
+#fprev .small{font-size:15px;margin-top:6px;opacity:.75}
+.thumb{width:36px;height:36px;border-radius:50%;object-fit:cover;border:1px solid #ffffff33;display:none}
+input[type=file]{display:none}
+#vmsg{font-size:14px;min-height:18px;margin:6px 0;color:var(--acc)}#vmsg.err{color:#ff8a8a}
+details.tips{margin:4px 0 8px}
+details.tips summary{cursor:pointer;color:var(--acc);font-size:13px;padding:4px 0;list-style:none}
+details.tips summary::-webkit-details-marker{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+td{padding:7px 0;border-bottom:1px solid #1d2532}td:last-child{text-align:right;color:var(--fg2)}
+tr:last-child td{border-bottom:0}
+.ok{color:#6ee7a0}.bad{color:#ff8a8a}
+.btns a{display:inline-block;margin:4px 6px 0 0;padding:10px 14px;border-radius:8px;background:#1d2736;color:var(--fg);text-decoration:none;font-size:14px}
+.sub3{color:var(--dim);font-size:13px;margin:10px 0 2px}
+#dock{position:fixed;right:14px;bottom:14px;display:flex;align-items:center;gap:12px}
+#ipchip{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
+#ipchip:empty{display:none}
+#tog{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#1d2736;border:1px solid #2b3647;-webkit-tap-highlight-color:transparent}
+#tog svg{width:24px;height:24px;stroke:var(--fg);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:520px){
+  .ctl{flex:1 1 100%}
+  .ctl select,.ctl input[type=text]{flex:1;width:100%}
+  details.sec>summary h2{font-size:12px}
+}
+
+/* ---------- window size ---------- */
+main{display:flex;gap:0 14px;align-items:flex-start}
+.col{flex:1 1 0;min-width:0}
+@media(min-width:900px){ :root{--w:1000px} }
+@media(min-width:1500px){ :root{--w:1380px} }
+@media(min-width:1900px){ body{font-size:18px} .hint,.sum,.pill{font-size:15px} details.sec>summary h2{font-size:15px} }
+@media(max-height:620px){ header{position:static} }
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow"><h1>PyroDisplay</h1><span id="savepill">Saved</span></div>
+  <div id="pills"></div>
+</header>
+<main>
+
+  <details class="sec" id="s-display" open>
+    <summary><h2>Display</h2><span class="sum" id="sum-display"></span></summary>
+    <div class="body">
+      <label class="row"><span class="lab">Orientation<div class="hint">For the 480x1920 panel. Phones and monitors follow their own screen.</div></span>
+        <span class="ctl"><select id="orientation"><option value="portrait">Portrait (480x1920)</option><option value="landscape">Landscape (1920x480)</option></select></span></label>
+      <div class="sub3">Theme</div>
+      <div class="tiles" id="themes"></div>
+      <label class="row"><span class="lab">Clock</span>
+        <span class="ctl"><select id="clock_24h"><option value="false">12 hour</option><option value="true">24 hour</option></select></span></label>
+    </div>
+  </details>
+
+  <details class="sec" id="s-font">
+    <summary><h2>Font and colour</h2><span class="sum" id="sum-font"></span></summary>
+    <div class="body">
+      <div id="fprev"><div class="big">GAMING CENTER 12:45</div><div class="small">Hollow Garden · 42,318 playing · 3h 12m</div></div>
+      <div class="sub3">Font (used for all text)</div>
+      <div class="tiles" id="fonts"></div>
+      <div class="row"><span class="lab"><div class="hint" id="flimit"></div></span>
+        <span class="ctl"><label class="mini" for="fupload">Upload a font</label><input type="file" id="fupload" accept=".woff2,.woff,.ttf,.otf">
+        <button type="button" class="mini danger" id="fdel" style="display:none">Delete this font</button></span></div>
+      <div id="fmsg" style="font-size:14px;min-height:18px;margin:2px 0 6px"></div>
+      <div class="sub3">Text colour (light colours read best on the dark background)</div>
+      <div class="swatches" id="colors"></div>
+      <div class="hint"><a href="/font/b/LICENSES.txt" target="_blank" style="color:var(--acc)">Licences for the bundled fonts</a> (all open source). Fonts you upload are yours to license.</div>
+    </div>
+  </details>
+
+  <details class="sec" id="s-idle">
+    <summary><h2>Idle and standby</h2><span class="sum" id="sum-idle"></span></summary>
+    <div class="body">
+      <label class="row"><span class="lab">Idle screen<div class="hint">What shows when no game is running</div></span>
+        <span class="ctl"><select id="idle_mode"><option value="rotate">Rotate: last game and logo</option><option value="last_game">Last played game</option><option value="logo">Logo only</option></select></span></label>
+      <label class="row"><span class="lab">Standby<div class="hint">When the PC is off or asleep</div></span>
+        <span class="ctl"><select id="standby"><option value="dim_clock">Dim clock</option><option value="dark">Dark</option></select></span></label>
+    </div>
+  </details>
+
+  <details class="sec" id="s-friends">
+    <summary><h2>Friends and extras</h2><span class="sum" id="sum-friends"></span></summary>
+    <div class="body">
+      <label class="row"><span class="lab">Friends activity<div class="hint">Online friends on the idle screen and in game. Names show on the display, so turn this off if others can see it</div></span>
+        <span class="ctl"><select id="friends"><option value="true">On</option><option value="false">Off</option></select></span></label>
+      <label class="row"><span class="lab">Friend popups<div class="hint">Checked about every 20 seconds, so they are not instant</div></span>
+        <span class="ctl"><select id="friend_alerts"><option value="all">Online, offline and games</option><option value="games">Games only</option><option value="off">Off</option></select></span></label>
+      <label class="row"><span class="lab">Game news<div class="hint">Latest news headline for the current or last game</div></span>
+        <span class="ctl"><select id="show_news"><option value="true">On</option><option value="false">Off</option></select></span></label>
+      <label class="row"><span class="lab">Download progress<div class="hint">Shows while Steam is downloading or updating a game</div></span>
+        <span class="ctl"><select id="show_downloads"><option value="true">On</option><option value="false">Off</option></select></span></label>
+      <div class="hint">Friends need a Steam API key and a visible game status. Chat message popups are not supported.</div>
+    </div>
+  </details>
+
+  <details class="sec" id="s-weather">
+    <summary><h2>Weather</h2><span class="sum" id="sum-weather"></span></summary>
+    <div class="body">
+      <label class="row"><span class="lab">Weather on the idle screen<div class="hint">Current conditions, today's high and low, and a 3 day forecast. Free service (Open-Meteo), no account needed</div></span>
+        <span class="ctl"><select id="weather"><option value="false">Off</option><option value="true">On</option></select></span></label>
+      <label class="row"><span class="lab">Location<div class="hint">A city or a ZIP code, for example Austin, TX or 78701</div></span>
+        <span class="ctl"><input type="text" id="weather_place" maxlength="60" placeholder="City or ZIP code"></span></label>
+      <div class="hint" id="wxstatus" style="margin:-2px 0 8px"></div>
+      <label class="row"><span class="lab">Units</span>
+        <span class="ctl"><select id="weather_units"><option value="f">Fahrenheit, mph</option><option value="c">Celsius, km/h</option></select></span></label>
+      <div class="btns"><a href="/?preview=weather" target="_blank">Preview</a></div>
+    </div>
+  </details>
+
+  <details class="sec" id="s-startup">
+    <summary><h2>Startup</h2><span class="sum" id="sum-startup"></span></summary>
+    <div class="body">
+      <div class="sub3">Animation (plays when the PC comes online)</div>
+      <div class="tiles" id="styles"></div>
+      <div class="hint" style="margin:-4px 0 10px">Cycle plays the built-in animations in turn, Random picks one each time.</div>
+      <label class="row"><span class="lab">Replay on the hour<div class="hint">Plays the animation as a visual effect at the top of every hour</div></span>
+        <span class="ctl"><select id="hourly_intro"><option value="false">Off</option><option value="true">On</option></select></span></label>
+      <label class="row"><span class="lab">Intro picture<div class="hint">The Steam picture needs your API key</div></span>
+        <span class="ctl"><img class="thumb" id="avatarthumb" src="/avatar" alt=""><select id="intro_mark"><option value="logo">Logo</option><option value="avatar">Steam profile picture</option></select></span></label>
+      <label class="row"><span class="lab">Device name<div class="hint">Up to 24 characters, for example Steam Machine, Gaming Center or your gamertag</div></span>
+        <span class="ctl"><input type="text" id="boot_title" maxlength="24"></span></label>
+      <label class="row"><span class="lab">Subtitle<div class="hint">A small line under the name. Leave empty to hide it.</div></span>
+        <span class="ctl"><input type="text" id="boot_subtitle" maxlength="32"><button type="button" class="mini" id="usesteam" style="display:none">Use my Steam name</button></span></label>
+    </div>
+  </details>
+
+  <details class="sec" id="s-video">
+    <summary><h2>My startup video</h2><span class="sum" id="sum-video"></span></summary>
+    <div class="body">
+      <details class="tips"><summary>Tips for best results</summary>
+        <div class="hint">MP4 (H.264), 5 to 15 seconds, under 20 MB, made for your display's shape (480x1920 portrait or 1920x480 landscape). Sound is ignored. WebM, M4V and MOV also work. A Raspberry Pi 3B plays small clips best. If a video fails to play, the Pulse animation plays instead.</div></details>
+      <label class="row"><span class="lab">Video</span>
+        <span class="ctl"><select id="boot_video"><option value="">None</option></select></span></label>
+      <label class="row"><span class="lab">Fit</span>
+        <span class="ctl"><select id="boot_video_fit"><option value="cover">Fill the screen (may crop)</option><option value="contain">Whole video (black bars)</option></select></span></label>
+      <div class="row"><span class="lab"><div class="hint" id="vlimit"></div></span>
+        <span class="ctl"><label class="mini" for="upload">Upload a video</label><input type="file" id="upload" accept=".mp4,.m4v,.webm,.mov,video/mp4,video/webm">
+        <button type="button" class="mini danger" id="delvideo" style="display:none">Delete selected</button></span></div>
+      <div id="vmsg"></div>
+    </div>
+  </details>
+
+  <details class="sec" id="s-adv">
+    <summary><h2>Advanced</h2><span class="sum" id="sum-adv"></span></summary>
+    <div class="body">
+      <label class="row"><span class="lab">Landscape turns the panel<div class="hint">Flip this if landscape is upside down</div></span>
+        <span class="ctl"><select id="landscape_rotation"><option value="90">Counter-clockwise</option><option value="270">Clockwise</option></select></span></label>
+      <label class="row"><span class="lab">CPU / GPU temps</span>
+        <span class="ctl"><select id="show_temps"><option value="true">Show</option><option value="false">Hide</option></select></span></label>
+      <label class="row"><span class="lab">Show address in the corner<div class="hint">This machine's IP, for opening the display on other devices</div></span>
+        <span class="ctl"><select id="show_ip"><option value="true">Show</option><option value="false">Hide</option></select></span></label>
+      <div class="hint" id="vfolder" style="padding-top:8px"></div>
+      <div class="hint" id="ffolder"></div>
+    </div>
+  </details>
+
+  <details class="sec" id="s-more">
+    <summary><h2>Preview and status</h2><span class="sum" id="sum-more"></span></summary>
+    <div class="body">
+      <div class="sub3">Preview effects (opens the display page)</div>
+      <div class="btns">
+        <a href="/?preview=ach" target="_blank">Achievement</a>
+        <a href="/?preview=rare" target="_blank">Rare achievement</a>
+        <a href="/?preview=legend" target="_blank">Ultra rare</a>
+        <a href="/?preview=friend" target="_blank">Friend popup</a>
+        <a href="/?preview=friends" target="_blank">Friends list</a>
+        <a href="/?preview=standby" target="_blank">Standby</a>
+      </div>
+      <div class="sub3" style="margin-top:16px">Status</div>
+      <table id="status"></table>
+    </div>
+  </details>
+
+</main>
+<div id="dock"><span id="ipchip"></span>
+  <a id="tog" href="/" aria-label="Back to the display" title="Back to the display"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></a>
+</div>
+<script>
+var ids=["orientation","landscape_rotation","idle_mode","standby","clock_24h","show_temps","show_ip","intro_mark","boot_video_fit","friends","friend_alerts","show_news","show_downloads","hourly_intro","weather","weather_units"];
+var texts=["boot_title","boot_subtitle","weather_place"];
+var STYLES=[["pulse","Pulse"],["neon","Neon"],["glitch","Glitch"],["warp","Warp"],["minimal","Minimal"],["video","My video"],["cycle","Cycle"],["random","Random"]];
+// keep THEMES in step with index.html
+var THEMES=[["auto","Auto","linear-gradient(135deg,#38bdf8,#a86eff,#fb923c)"],["ocean","Ocean","#38bdf8"],["ember","Ember","#ff8a34"],["emerald","Emerald","#34d399"],["violet","Violet","#a86eff"],["crimson","Crimson","#f43f5e"],["gold","Gold","#facc15"],["mono","Mono","#dce2ec"]];
+var LABELS={orientation:{portrait:"Portrait",landscape:"Landscape"},idle_mode:{rotate:"Rotating",last_game:"Last game",logo:"Logo"},standby:{dim_clock:"Dim clock",dark:"Dark"}};
+var COLORS=[["auto","Auto","#f2f5fa"],["accent","Theme",""],["#ffffff","White","#ffffff"],["#bfe9ff","Ice","#bfe9ff"],["#ffc247","Amber","#ffc247"],["#7dffb0","Green","#7dffb0"],["#ff8fd0","Pink","#ff8fd0"],["#ff6b6b","Red","#ff6b6b"]];
+var fontList={bundled:[],uploads:[]};
+var cfg={}, videos=[], steamName=null, lastAddr=null, hideTimer=null;
+function $(i){return document.getElementById(i);}
+function q(sel){return Array.prototype.slice.call(document.querySelectorAll(sel));}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch(e){} return null; }
+
+function saved(ok,msg){
+  var p=$("savepill"); p.textContent=msg||(ok?"Saved":"Not saved"); p.className=ok?"show":"show err";
+  clearTimeout(hideTimer); hideTimer=setTimeout(function(){p.className="";},ok?1600:3500);
+}
+function post(body){
+  return fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
+    .then(function(r){return r.json()});
+}
+function save(body){   // post, record what the server accepted, refresh summaries
+  return post(body).then(function(r){
+    var acc=r.accepted||{}, ok=Object.keys(body).every(function(k){return k in acc;});
+    Object.keys(acc).forEach(function(k){cfg[k]=acc[k];});
+    saved(ok); paint(); return acc;
+  }).catch(function(){saved(false);return {};});
+}
+
+function paint(){
+  ids.forEach(function(k){ if($(k)&&cfg[k]!==undefined) $(k).value=String(cfg[k]); });
+  texts.forEach(function(k){ if(document.activeElement!==$(k)) $(k).value=cfg[k]==null?"":cfg[k]; });
+  q("#themes .tile").forEach(function(t){t.classList.toggle("on",t.dataset.val===String(cfg.theme));});
+  q("#styles .tile").forEach(function(t){t.classList.toggle("on",t.dataset.val===String(cfg.boot_style));});
+  var vname=cfg.boot_video||(videos[0]&&videos[0].name)||"";
+  var vt=q("#styles .tile")[5];
+  vt.classList.toggle("hide",!videos.length&&cfg.boot_style!=="video");
+  vt.querySelector(".pv").href="/?preview=boot&boot_style=video&video="+encodeURIComponent(vname);
+  var th=THEMES.filter(function(t){return t[0]===cfg.theme;})[0];
+  var styleName=(STYLES.filter(function(s){return s[0]===cfg.boot_style;})[0]||["","Pulse"])[1];
+  $("sum-display").textContent=(LABELS.orientation[cfg.orientation]||"")+" · "+(th?th[1]:"")+" · "+(cfg.clock_24h?"24 hour":"12 hour");
+  $("sum-idle").textContent=(LABELS.idle_mode[cfg.idle_mode]||"")+" · "+(LABELS.standby[cfg.standby]||"");
+  $("sum-startup").textContent=styleName+(cfg.hourly_intro?" · hourly":"")+" · "+(cfg.boot_title||"");
+  $("sum-video").textContent=cfg.boot_video||(videos.length?"Not selected":"No video");
+  var fl=fontLabel(cfg.font);
+  var colName=(COLORS.filter(function(c){return c[0]===cfg.font_color;})[0]||[0,/^#/.test(cfg.font_color||"")?"Custom":"Auto"])[1];
+  $("sum-font").textContent=fl+" · "+colName;
+  q("#fonts .tile").forEach(function(t){t.classList.toggle("on",t.dataset.val===String(cfg.font));});
+  q("#colors .sw2").forEach(function(b){b.classList.toggle("on",b.dataset.val===String(cfg.font_color));});
+  var cc=$("customcolor"); if(cc){ var isHex=/^#[0-9a-f]{6}$/i.test(cfg.font_color||""); cc.classList.toggle("on",isHex); if(isHex) cc.value=cfg.font_color; }
+  $("fdel").style.display=String(cfg.font||"").indexOf("upload:")===0?"inline-flex":"none";
+  paintPreview(); applyLook();
+  var FA={all:"All popups",games:"Game popups",off:"No popups"};
+  $("sum-friends").textContent=(cfg.friends===false?"Friends off":"Friends on · "+(FA[cfg.friend_alerts]||""));
+  $("sum-weather").textContent=cfg.weather?((cfg.weather_place||"No location")+" · "+(cfg.weather_units==="c"?"°C":"°F")):"Off";
+  $("sum-adv").textContent="Temps "+(cfg.show_temps===false?"off":"on")+" · Address "+(cfg.show_ip===false?"off":"on");
+  $("ipchip").textContent=(cfg.show_ip!==false&&lastAddr)?lastAddr:"";
+}
+
+function fontLabel(v){
+  if(!v||v==="system") return "System";
+  if(String(v).indexOf("upload:")===0) return String(v).slice(7).replace(/\.[^.]+$/,"");
+  var b=fontList.bundled.filter(function(f){return f.id===v;})[0];
+  return b?b.label:"System";
+}
+function fontFamilyFor(v){
+  if(!v||v==="system") return '"Noto Sans","Liberation Sans","DejaVu Sans",Arial,sans-serif';
+  return '"pdf-'+String(v).replace(/[^a-z0-9]/gi,"_")+'","Noto Sans",Arial,sans-serif';
+}
+// the settings page follows the display's theme, font and text colour
+var LOOK={ocean:["#38bdf8","#04060a"],ember:["#ff8a34","#0b0705"],emerald:["#34d399","#040a07"],violet:["#a86eff","#07050e"],
+          crimson:["#f43f5e","#0b0407"],gold:["#facc15","#0a0803"],mono:["#dce2ec","#060606"]};
+function applyLook(){
+  var r=document.documentElement.style, t=LOOK[cfg.theme]||["#38bdf8","#0b0e14"], c=cfg.font_color||"auto";
+  r.setProperty("--acc",t[0]); r.setProperty("--bgc",t[1]==="#0b0e14"?"#0b0e14":"color-mix(in srgb,"+t[1]+" 85%,#0b0e14)");
+  r.setProperty("--fg",/^#[0-9a-f]{6}$/i.test(c)?c:(c==="accent"?t[0]:"#e8edf5"));
+  r.setProperty("--font",fontFamilyFor(cfg.font));
+}
+function paintPreview(){
+  var el=$("fprev"), c=cfg.font_color||"auto", col="#f2f5fa";
+  if(/^#[0-9a-f]{6}$/i.test(c)) col=c;
+  else if(c==="accent"){ var th=THEMES.filter(function(t){return t[0]===cfg.theme;})[0]; col=(th&&th[2].charAt(0)==="#")?th[2]:"#a8d8ff"; }
+  el.style.color=col; el.style.fontFamily=fontFamilyFor(cfg.font);
+}
+function buildFonts(){
+  var css="", box=$("fonts"); box.innerHTML="";
+  function add(val,label,sub){
+    var t=document.createElement("button"); t.type="button"; t.className="tile fnt"; t.dataset.val=val;
+    t.style.fontFamily=fontFamilyFor(val); t.appendChild(document.createTextNode(label));
+    if(sub){ var m=document.createElement("small"); m.textContent=sub; t.appendChild(m); }
+    t.addEventListener("click",function(){ save({font:val}); });
+    box.appendChild(t);
+  }
+  function fam(v){ return "pdf-"+String(v).replace(/[^a-z0-9]/gi,"_"); }
+  add("system","System");
+  fontList.bundled.forEach(function(f){
+    css+='@font-face{font-family:"'+fam(f.id)+'";src:url("/font/b/'+f.id+'-400.woff2");font-weight:400}\n';
+    if(f.weights.indexOf(700)>=0) css+='@font-face{font-family:"'+fam(f.id)+'";src:url("/font/b/'+f.id+'-700.woff2");font-weight:700}\n';
+    add(f.id,f.label);
+  });
+  fontList.uploads.forEach(function(u){
+    var v="upload:"+u.name;
+    css+='@font-face{font-family:"'+fam(v)+'";src:url("/font/u/'+encodeURIComponent(u.name)+'");font-weight:100 900}\n';
+    add(v,u.name.replace(/\.[^.]+$/,""),"your font");
+  });
+  var st=$("fontfaces"); if(!st){ st=document.createElement("style"); st.id="fontfaces"; document.head.appendChild(st); }
+  st.textContent=css;
+}
+function loadFonts(){
+  return fetch("/api/fonts").then(function(r){return r.json()}).then(function(f){
+    fontList=f; buildFonts();
+    $("flimit").textContent=".woff2, .woff, .ttf or .otf, up to "+f.max_mb+" MB each, "+f.max_files+" fonts";
+    $("ffolder").textContent="Fonts folder on the PC: "+f.folder;
+    paint();
+  });
+}
+function buildColors(){
+  $("colors").innerHTML=COLORS.map(function(c){
+    var bg=c[2]||"linear-gradient(135deg,#38bdf8,#a86eff,#fb923c)";
+    return '<button type="button" class="sw2" data-val="'+c[0]+'" style="background:'+bg+'" title="'+c[1]+'"><span>'+c[1]+'</span></button>';
+  }).join("")+'<span style="position:relative"><input type="color" id="customcolor" value="#ffffff" title="Custom colour"><span style="position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:3px;font-size:11px;color:var(--dim);white-space:nowrap">Custom</span></span>';
+  q("#colors .sw2").forEach(function(b){ b.addEventListener("click",function(){ save({font_color:b.dataset.val}); }); });
+  $("customcolor").addEventListener("change",function(e){ save({font_color:e.target.value}); });
+}
+function fmsg(t,err){ var m=$("fmsg"); m.textContent=t||""; m.style.color=err?"#ff8a8a":"var(--acc)"; }
+$("fupload").addEventListener("change",function(e){
+  var f=e.target.files[0]; if(!f) return;
+  fmsg("Uploading "+f.name+" ...");
+  fetch("/api/font?name="+encodeURIComponent(f.name),{method:"POST",body:f})
+    .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+    .then(function(x){
+      e.target.value="";
+      if(!x.ok){ fmsg(x.j.error||"Upload failed",true); return; }
+      return loadFonts().then(function(){ return save({font:x.j.value}); })
+        .then(function(){ fmsg("Added "+x.j.name+" and switched to it"); });
+    }).catch(function(){ fmsg("Upload failed",true); });
+});
+$("fdel").addEventListener("click",function(){
+  var v=String(cfg.font||""); if(v.indexOf("upload:")!==0) return;
+  var name=v.slice(7); if(!confirm("Delete "+name+"?")) return;
+  fetch("/api/font/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name})})
+    .then(function(r){return r.json()}).then(function(){ cfg.font="system"; fmsg("Deleted "+name); return loadFonts(); });
+});
+
+function buildTiles(){
+  $("themes").innerHTML=THEMES.map(function(t){
+    return '<button type="button" class="tile sw" data-val="'+t[0]+'"><i style="background:'+t[2]+'"></i>'+t[1]+'</button>';
+  }).join("");
+  q("#themes .tile").forEach(function(t){
+    t.addEventListener("click",function(){ save({theme:t.dataset.val}); });
+  });
+  $("styles").innerHTML=STYLES.map(function(s){
+    return '<div class="tile" data-val="'+s[0]+'"><button type="button" class="pick">'+s[1]+'</button>'+
+      '<a class="pv" target="_blank" href="/?preview=boot&boot_style='+s[0]+'">Preview</a></div>';
+  }).join("");
+  q("#styles .tile .pick").forEach(function(b){
+    b.addEventListener("click",function(){
+      var v=b.parentNode.dataset.val, body={boot_style:v};
+      if(v==="video"&&!cfg.boot_video&&videos.length) body.boot_video=videos[0].name;
+      save(body);
+    });
+  });
+}
+
+function loadVideos(selected){
+  return fetch("/api/videos").then(function(r){return r.json()}).then(function(v){
+    videos=v.videos;
+    var sel=$("boot_video"), html='<option value="">None</option>';
+    videos.forEach(function(x){ html+='<option value="'+esc(x.name)+'">'+esc(x.name)+" ("+(x.size/1048576).toFixed(1)+" MB)</option>"; });
+    sel.innerHTML=html;
+    sel.value=selected!==undefined?selected:(cfg.boot_video||"");
+    $("delvideo").style.display=videos.length?"inline-flex":"none";
+    $("vlimit").textContent="Up to "+v.max_mb+" MB each, "+v.max_files+" videos";
+    $("vfolder").textContent="Videos folder on the PC: "+v.folder;
+    paint();
+  });
+}
+function vmsg(t,err){ var m=$("vmsg"); m.textContent=t||""; m.className=err?"err":""; }
+
+function pills(s){
+  function p(t,c){return '<span class="pill '+(c||"")+'">'+esc(t)+'</span>';}
+  var h=p("v"+s.version);
+  h+=s.game?p("Playing: "+s.game,"ok"):p("No game running");
+  h+=s.api_key_set?p("Steam API key set","ok"):p("No Steam API key","warn");
+  if(s.api_error) h+=p("Steam API problem","warn");
+  if(s.demo) h+=p("Demo mode","warn");
+  $("pills").innerHTML=h;
+  function row(k,v,cls){return "<tr><td>"+k+"</td><td class='"+(cls||"")+"'>"+esc(v)+"</td></tr>";}
+  $("status").innerHTML=
+    row("Version",s.version)+row("Updates",s.update||"-")+
+    row("Steam found",s.steam_found?"yes":"no",s.steam_found?"ok":"bad")+
+    row("Steam ID",s.steam_id||"not detected",s.steam_id?"ok":"bad")+
+    row("Steam API key",s.api_key_set?"set":"not set",s.api_key_set?"ok":"bad")+
+    row("SteamGridDB key",s.steamgriddb_key_set?"set":"not set (optional)")+
+    row("Current game",s.game||"none")+
+    row("Achievements",s.api_error?s.api_error:"ok",s.api_error?"bad":"ok")+
+    row("Weather",s.weather||(s.weather===null?"off":"-"))+
+    row("Friends",s.friends==null?"not checked yet":(typeof s.friends==="string"?s.friends:s.friends+" online"));
+  $("sum-more").textContent=s.update||"";
+}
+function loadStatus(){
+  return fetch("/api/status").then(function(r){return r.json()}).then(function(s){
+    lastAddr=s.addr; steamName=s.steam_name;
+    var wx=$("wxstatus"); if(wx) wx.textContent=(cfg.weather&&cfg.weather_place)?(s.weather?("Status: "+s.weather):"Looking up the location..."):"";
+    if(s.steam_name) $("usesteam").style.display="inline-flex";
+    if(s.avatar) $("avatarthumb").style.display="inline-block";
+    pills(s); paint();
+  });
+}
+
+// one section open at a time, remembered between visits
+q("details.sec").forEach(function(d){
+  d.addEventListener("toggle",function(){
+    if(d.open){ q("details.sec").forEach(function(o){ if(o!==d) o.open=false; }); store("pd_open",d.id); }
+    else if(store("pd_open")===d.id){ store("pd_open","none"); }
+  });
+});
+var remembered=store("pd_open");
+if(remembered){ q("details.sec").forEach(function(d){ d.open=(d.id===remembered); }); }
+
+ids.forEach(function(k){
+  $(k).addEventListener("change",function(e){
+    var raw=e.target.value, val=raw==="true"?true:raw==="false"?false:(/^\d+$/.test(raw)?parseInt(raw,10):raw);
+    var body={}; body[k]=val; save(body);
+  });
+});
+texts.forEach(function(k){
+  $(k).addEventListener("change",function(e){
+    var body={}; body[k]=e.target.value;
+    save(body).then(function(acc){
+      if(k==="weather_place"){ setTimeout(loadStatus,7000); setTimeout(loadStatus,15000); }
+      if(k in acc) e.target.value=acc[k];
+      else if(k==="boot_title") vmsg("Device name needs 1 to 24 characters",true);
+    });
+  });
+});
+$("usesteam").addEventListener("click",function(){
+  if(!steamName) return;
+  $("boot_subtitle").value=steamName.slice(0,32); save({boot_subtitle:$("boot_subtitle").value});
+});
+$("boot_video").addEventListener("change",function(e){
+  var body={boot_video:e.target.value}; if(e.target.value) body.boot_style="video";
+  save(body);
+});
+$("upload").addEventListener("change",function(e){
+  var f=e.target.files[0]; if(!f) return;
+  vmsg("Uploading "+f.name+" ...");
+  fetch("/api/video?name="+encodeURIComponent(f.name),{method:"POST",body:f})
+    .then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});})
+    .then(function(x){
+      e.target.value="";
+      if(!x.ok){ vmsg(x.j.error||"Upload failed",true); return; }
+      return loadVideos(x.j.name).then(function(){
+        return save({boot_video:x.j.name,boot_style:"video"});
+      }).then(function(){ vmsg("Added "+x.j.name+" and switched the startup animation to it"); });
+    }).catch(function(){ vmsg("Upload failed",true); });
+});
+$("delvideo").addEventListener("click",function(){
+  var name=$("boot_video").value;
+  if(!name){ vmsg("Pick a video to delete first",true); return; }
+  if(!confirm("Delete "+name+"?")) return;
+  fetch("/api/video/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:name})})
+    .then(function(r){return r.json()}).then(function(){
+      vmsg("Deleted "+name); cfg.boot_video=""; return loadVideos("");
+    });
+});
+
+buildTiles(); buildColors();
+loadFonts();
+fetch("/api/config").then(function(r){return r.json()}).then(function(c){
+  cfg=c; paint(); return loadVideos(c.boot_video||"");
+}).then(loadStatus);
+setInterval(function(){ if(!document.hidden) loadStatus(); },15000);
+
+// sections are dealt into independent columns, so opening one never pushes the other columns down
+(function(){
+  var main=document.querySelector("main"), secs=Array.prototype.slice.call(main.querySelectorAll("details.sec")), cur=0;
+  function cols(){ var w=window.innerWidth; return w>=1500?3:(w>=900?2:1); }
+  function layout(){
+    var n=cols(); if(n===cur) return; cur=n;
+    main.innerHTML="";
+    var boxes=[]; for(var i=0;i<n;i++){ var c=document.createElement("div"); c.className="col"; main.appendChild(c); boxes.push(c); }
+    secs.forEach(function(d,i){ boxes[i%n].appendChild(d); });
+  }
+  layout(); window.addEventListener("resize",layout);
+})();
+</script>
+</body>
+</html>

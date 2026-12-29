@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyroDisplay</title>
+<style>
+html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden;cursor:none}
+#c{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ring{position:absolute;width:240px;height:240px;border-radius:50%;border:5px solid #5aaaff;opacity:0;
+      animation:grow 2.4s cubic-bezier(.2,.6,.4,1) infinite;will-change:transform,opacity}
+.ring:nth-child(2){animation-delay:.8s}.ring:nth-child(3){animation-delay:1.6s}
+.dot{width:26px;height:26px;border-radius:50%;background:#aad7ff;box-shadow:0 0 22px #5aaaff}
+#clk{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+     font:300 110px "Liberation Sans","DejaVu Sans",Arial,sans-serif;color:#3a404e;letter-spacing:.04em}
+body.off #c{display:none}body.off #clk{display:flex}
+@keyframes grow{0%{transform:scale(.18);opacity:.95}100%{transform:scale(1);opacity:0}}
+</style>
+</head>
+<body>
+<div id="c"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="dot"></div></div>
+<div id="clk"></div>
+<script>
+// Shown only until the Steam Machine answers. Then the real page takes over,
+// and that page handles standby by itself if the connection drops later.
+var SERVER = "__SERVER_URL__";
+var fails = 0;
+function clock(){
+  var d = new Date(), h = d.getHours() % 12 || 12, m = d.getMinutes();
+  document.getElementById("clk").textContent = h + ":" + (m < 10 ? "0" : "") + m;
+}
+function probe(){
+  var ctl = new AbortController();
+  var timer = setTimeout(function(){ ctl.abort(); }, 4000);
+  fetch(SERVER + "/health", { mode: "no-cors", cache: "no-store", signal: ctl.signal })
+    .then(function(){ clearTimeout(timer); location.replace(SERVER + "/?kiosk=1"); })
+    .catch(function(){
+      clearTimeout(timer);
+      if (++fails >= 6) { document.body.className = "off"; clock(); }   // PC is off: dim clock instead of the loop
+      setTimeout(probe, 3000);
+    });
+}
+probe();
+setInterval(function(){ if (document.body.className) clock(); }, 10000);
+</script>
+</body>
+</html>
