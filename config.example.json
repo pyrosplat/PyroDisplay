@@ -30,5 +30,18 @@
   "hourly_intro": false,
   "weather": false,
   "weather_place": "",
-  "weather_units": "f"
+  "weather_units": "f",
+  "night_mode": "off",
+  "night_start": "23:00",
+  "night_end": "07:00",
+  "pixel_shift": true,
+  "show_recap": true,
+  "show_rarest": true,
+  "show_qr": false,
+  "countdowns": [
+    {
+      "name": "Road trip",
+      "date": "2027-06-01"
+    }
+  ]
 }

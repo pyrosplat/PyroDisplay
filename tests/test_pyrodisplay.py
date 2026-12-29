@@ -972,7 +972,7 @@ class ThemeAndAddressTests(unittest.TestCase):
 
     def test_settings_page_has_new_controls(self):
         html = (SERVER / "web" / "settings.html").read_text()
-        for needle in ('id="weather_place"', 'id="friend_alerts"', 'id="show_downloads"', 'id="themes"', 'id="styles"', 'id="show_ip"', 'id="tog"', 'href="/"', '<details class="sec"', 'main.multi{', 'main.clientWidth'):
+        for needle in ('id="weather_place"', 'id="friend_alerts"', 'id="show_downloads"', 'id="themes"', 'id="styles"', 'id="show_ip"', 'id="tog"', 'href="/"', '<details class="sec"', 'main.multi{', 'main.clientWidth', 'id="night_mode"', 'id="cd_add"', 'id="rupload"', '/qr.svg?p=/settings', '/api/backup'):
             self.assertIn(needle, html)
         page = (SERVER / "web" / "index.html").read_text()
         self.assertIn('href="/settings"', page)
@@ -1118,6 +1118,202 @@ class LiveServerTests(unittest.TestCase):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
         conn.request("POST", "/api/config", "not json", {"Content-Type": "application/json"})
         self.assertEqual(conn.getresponse().status, 400)
+
+
+class Version2Tests(unittest.TestCase):
+    """Night schedule settings, countdowns, session recap, rarest unlock, QR and backup."""
+
+    def make_app(self, **cfg_extra):
+        base = Path(tempfile.mkdtemp(dir=_TMP))
+        (base / "Steam" / "steamapps").mkdir(parents=True)
+        path = base / "config.json"
+        path.write_text(json.dumps({"steam_root": str(base / "Steam"), "steam_api_key": "K", "steam_id": "7656119",
+                                    "proc_root": str(base / "proc"), **cfg_extra}))
+        return pd.PyroDisplay(pd.Config(path))
+
+    def test_new_settings_are_validated(self):
+        app = self.make_app()
+        got = app.cfg.update_ui({"night_mode": "dark", "night_start": "22:30", "night_end": "6:00",
+                                 "pixel_shift": False, "show_qr": True, "show_recap": "yes", "night_mode_x": 1})
+        self.assertEqual(got, {"night_mode": "dark", "night_start": "22:30", "pixel_shift": False, "show_qr": True})
+        self.assertEqual(app.cfg.get("night_start"), "22:30")
+        self.assertEqual(app.cfg.get("night_end"), "07:00")            # "6:00" is not HH:MM, so the default stays
+        self.assertEqual(app.cfg.update_ui({"night_start": "24:00", "night_mode": "sometimes"}), {})
+
+    def test_countdowns_are_cleaned(self):
+        app = self.make_app()
+        got = app.cfg.update_ui({"countdowns": [
+            {"name": "  Launch   day ", "date": "2027-03-05"}, {"name": "", "date": "2027-03-05"},
+            {"name": "Bad date", "date": "2027-02-31"}, {"name": "Text", "date": "tomorrow"}, "junk",
+            {"name": "x" * 31, "date": "2027-01-01"}, {"name": "Ok", "date": "2026-12-31"}]})
+        self.assertEqual(got["countdowns"], [{"name": "Launch day", "date": "2027-03-05"}, {"name": "Ok", "date": "2026-12-31"}])
+        many = [{"name": "N%d" % i, "date": "2027-01-%02d" % (i + 1)} for i in range(10)]
+        self.assertEqual(len(app.cfg.update_ui({"countdowns": many})["countdowns"]), pd.COUNTDOWN_MAX)
+        self.assertEqual(app.cfg.update_ui({"countdowns": "nope"}), {})
+        self.assertEqual(app.cfg.update_ui({"countdowns": []})["countdowns"], [])
+        self.assertIn("countdowns", app.snapshot()["cfg"])
+
+    def _game(self, minutes, fresh=(), ach=None):
+        return {"kind": "steam", "id": "1245620", "name": "Test Game", "session_start": int((time.time() - minutes * 60) * 1000),
+                "_session_ach": list(fresh), "ach": ach}
+
+    def test_recap_event_on_exit(self):
+        app = self.make_app()
+        q = app.hub.subscribe()
+        app.game = self._game(42, fresh=[{"name": "Common", "icon": "/ach/1/a", "pct": 40.0},
+                                         {"name": "Rare One", "icon": "/ach/1/b", "pct": 2.5},
+                                         {"name": "Unrated", "icon": "/ach/1/c", "pct": None}],
+                              ach={"unlocked": 12, "total": 30})
+        app.stop_game()
+        event, data = q.get_nowait()
+        self.assertEqual(event, "recap")
+        recap = json.loads(data)
+        self.assertEqual((recap["name"], recap["minutes"], recap["ach_new"]), ("Test Game", 42, 3))
+        self.assertEqual((recap["unlocked"], recap["total"]), (12, 30))
+        self.assertEqual(recap["rare"]["name"], "Rare One")
+        self.assertEqual(recap["art"]["hero"], "/art/steam/1245620/hero")
+        self.assertIsNone(app.game)
+
+    def test_recap_skipped_for_short_sessions_or_when_off(self):
+        app = self.make_app()
+        q = app.hub.subscribe()
+        app.game = self._game(2)
+        app.stop_game()
+        self.assertTrue(q.empty())
+        off = self.make_app(show_recap=False)
+        q2 = off.hub.subscribe()
+        off.game = self._game(90)
+        off.stop_game()
+        self.assertTrue(q2.empty())
+        nogame = self.make_app()
+        nogame.stop_game()                                            # nothing running is fine
+
+    def test_rarest_unlock_and_last_game(self):
+        app = self.make_app()
+        schema = {"A": {"name": "Alpha", "desc": "first", "icon": "h1"}, "B": {"name": "Beta", "desc": "second", "icon": "h2"},
+                  "C": {"name": "Gamma", "desc": "third", "icon": "h3"}}
+        app.get_schema = lambda appid: schema
+        app.get_global_pct = lambda appid: {"A": 55.0, "B": 0.7, "C": 12.0}
+        app._api = lambda path, **kw: {"playerstats": {"success": True, "achievements": [
+            {"apiname": "A", "achieved": 1, "unlocktime": 1700000000},
+            {"apiname": "B", "achieved": 1, "unlocktime": 1710000000},
+            {"apiname": "C", "achieved": 0, "unlocktime": 0}]}}
+        res = app.fetch_achievements(1245620)
+        self.assertEqual(res["rarest"]["name"], "Beta")
+        self.assertEqual(res["rarest"]["pct"], 0.7)
+        self.assertEqual(res["rarest"]["time"], 1710000000 * 1000)
+        # the rarest unlock is remembered when the game ends and shown in the idle snapshot
+        app.game = self._game(20, ach={"unlocked": 2, "total": 3, "rarest": res["rarest"]})
+        app.stop_game()
+        self.assertEqual(app.last_game["rarest"]["name"], "Beta")
+        snap = app.snapshot()
+        self.assertEqual((snap["rarest"]["name"], snap["rarest"]["game"]), ("Beta", "Test Game"))
+        app.cfg.update_ui({"show_rarest": False})
+        self.assertIsNone(app.snapshot()["rarest"])
+
+    def test_rarest_looked_up_once_for_an_old_last_game(self):
+        app = self.make_app()
+        app.last_game = {"kind": "steam", "id": "42", "name": "Old Game", "ended": 1}
+        calls = []
+        def fake(appid):
+            calls.append(appid)
+            return {"rarest": {"id": "Z", "name": "Zed", "desc": "", "icon": "/ach/42/Z", "pct": 0.4, "time": 5}}
+        app.fetch_achievements = fake
+        app.prefetch_icon = lambda *a: None
+        app.rarest_tick()
+        app.rarest_tick()
+        self.assertEqual(calls, [42])
+        self.assertEqual(app.last_game["rarest"]["name"], "Zed")
+
+    def test_recent_games_keep_five_newest_without_duplicates(self):
+        app = self.make_app()
+        for n in range(7):
+            app.game = self._game(10)
+            app.game["id"], app.game["name"] = str(100 + n), "Game %d" % n
+            app.stop_game()
+        app.game = self._game(10)
+        app.game["id"], app.game["name"] = "103", "Game 3"          # played again: moves to the front, not duplicated
+        app.stop_game()
+        ids = [g["id"] for g in app.recent_games]
+        self.assertEqual(ids, ["103", "106", "105", "104", "102"])
+        self.assertEqual(len(app.snapshot()["recent"]), 5)
+        self.assertIn("art", app.snapshot()["recent"][0])
+        app._save_state()
+        again = self.make_app()                                     # a different config dir: state file is shared per DATA_DIR
+        again._load_state()
+        self.assertEqual([g["id"] for g in again.recent_games], ids)
+
+    def test_qr_svg_and_backup_roundtrip(self):
+        svg = pd.qr_svg("http://192.168.1.50:8765/settings")
+        self.assertTrue(svg.startswith(b"<svg") and b"<path" in svg and b'viewBox="0 0 ' in svg)
+        app = self.make_app(steamgriddb_key="SECRET2")
+        app.cfg.update_ui({"boot_title": "MY RIG", "night_mode": "dim", "countdowns": [{"name": "Trip", "date": "2027-06-01"}]})
+        payload = pd.backup_payload(app)
+        blob = json.dumps(payload)
+        self.assertNotIn("SECRET2", blob)
+        self.assertNotIn("steam_api_key", blob)
+        self.assertEqual(payload["app"], "pyrodisplay")
+        self.assertEqual(payload["settings"]["boot_title"], "MY RIG")
+        self.assertEqual(payload["settings"]["countdowns"], [{"name": "Trip", "date": "2027-06-01"}])
+
+
+class Version2LiveTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cfg_path = Path(tempfile.mkdtemp(dir=_TMP)) / "config.json"
+        cfg_path.write_text(json.dumps({"steam_api_key": "SECRET"}))
+        cls.app = pd.PyroDisplay(pd.Config(cfg_path), demo=True)
+        cls.server = pd.Server(("127.0.0.1", 0), pd.make_handler(cls.app))
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def req(self, method, path, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        conn.request(method, path, body, {"Content-Type": "application/json"} if body is not None else {})
+        resp = conn.getresponse()
+        return resp.status, resp.read(), resp.getheader("Content-Type"), resp
+
+    def test_qr_route(self):
+        status, body, ctype, _ = self.req("GET", "/qr.svg?p=/settings")
+        self.assertEqual((status, ctype), (200, "image/svg+xml"))
+        self.assertTrue(body.startswith(b"<svg"))
+        self.assertEqual(self.req("GET", "/qr.svg?p=http://evil.example/")[0], 200)     # only the two known pages can be encoded
+
+    def test_backup_and_restore(self):
+        status, body, ctype, resp = self.req("GET", "/api/backup")
+        self.assertEqual(status, 200)
+        self.assertIn("attachment", resp.getheader("Content-Disposition"))
+        data = json.loads(body)
+        self.assertNotIn("SECRET", body.decode())
+        data["settings"]["boot_title"] = "RESTORED"
+        data["settings"]["theme"] = "not-a-theme"
+        data["settings"]["steam_api_key"] = "HACKED"
+        status, body, _, _ = self.req("POST", "/api/restore", json.dumps(data))
+        out = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertIn("boot_title", out["accepted"])
+        self.assertIn("theme", out["skipped"])
+        self.assertNotIn("steam_api_key", out["accepted"] + out["skipped"])
+        self.assertEqual(self.app.cfg.get("boot_title"), "RESTORED")
+        self.assertEqual(self.app.cfg.get("steam_api_key"), "SECRET")
+        self.assertEqual(self.req("POST", "/api/restore", json.dumps({"app": "other", "settings": {}}))[0], 400)
+        self.assertEqual(self.req("POST", "/api/restore", "nonsense")[0], 400)
+
+    def test_install_files(self):
+        status, body, ctype, _ = self.req("GET", "/manifest.webmanifest")
+        manifest = json.loads(body)
+        self.assertEqual(manifest["display"], "fullscreen")
+        sizes = {i["sizes"] for i in manifest["icons"] if i["type"] == "image/png"}
+        self.assertTrue({"192x192", "512x512"} <= sizes)
+        for icon in manifest["icons"]:
+            self.assertEqual(self.req("GET", icon["src"])[0], 200)
+        status, body, ctype, _ = self.req("GET", "/sw.js")
+        self.assertEqual(status, 200)
+        self.assertIn("javascript", ctype)
 
 
 if __name__ == "__main__":

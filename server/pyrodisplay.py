@@ -8,6 +8,7 @@ achievements / temps and pushes them to the display page over Server-Sent
 Events. The display (a Raspberry Pi kiosk browser) holds no logic.
 """
 import argparse
+import datetime
 import hashlib
 import json
 import logging
@@ -26,6 +27,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import qrcodegen
 import updater
 
 log = logging.getLogger("pyrodisplay")
@@ -77,6 +79,14 @@ DEFAULTS = {
     "show_downloads": True,          # progress of an active Steam download
     "font": "system",                # system | a bundled font id | upload:<file in the fonts folder>
     "font_color": "auto",            # auto | accent (theme colour) | #rrggbb
+    "night_mode": "off",             # off | dim | dark (dark = black while idle, dimmed during a game)
+    "night_start": "23:00",          # night hours, 24 hour HH:MM (can cross midnight)
+    "night_end": "07:00",
+    "pixel_shift": True,             # drift the picture a few pixels every minute against burn-in
+    "show_recap": True,              # session recap when you quit a game (5+ minutes played)
+    "show_rarest": True,             # idle scene with the rarest achievement of your last game
+    "show_qr": False,                # idle scene with a QR code that opens the settings on a phone
+    "countdowns": [],                # up to 6 of {"name": "...", "date": "YYYY-MM-DD"}
     "auto_update": True,
     "update_channel": "release",   # release | main
     "update_repo": "pyrosplat/PyroDisplay",
@@ -106,14 +116,25 @@ UI_CHOICES = {
     "friend_alerts": ("all", "games", "off"),
     "show_news": (True, False),
     "show_downloads": (True, False),
+    "night_mode": ("off", "dim", "dark"),
+    "pixel_shift": (True, False),
+    "show_recap": (True, False),
+    "show_rarest": (True, False),
+    "show_qr": (True, False),
 }
 TEXT_LIMITS = {"boot_title": (1, 24), "boot_subtitle": (0, 32), "weather_place": (0, 60)}      # allowed length range
-UI_KEYS = tuple(UI_CHOICES) + tuple(TEXT_LIMITS) + ("boot_video", "font", "font_color")
+UI_KEYS = tuple(UI_CHOICES) + tuple(TEXT_LIMITS) + ("boot_video", "font", "font_color", "night_start", "night_end", "countdowns")
 PUBLIC_CFG_KEYS = ("orientation", "landscape_rotation", "standby", "idle_mode",
                    "clock_24h", "show_temps", "show_ip", "theme", "boot_title", "boot_subtitle",
                    "boot_style", "boot_video", "boot_video_fit", "intro_mark", "font", "font_color",
-                   "hourly_intro", "weather", "weather_units", "friends", "friend_alerts", "show_news", "show_downloads")
+                   "hourly_intro", "weather", "weather_units", "friends", "friend_alerts", "show_news", "show_downloads",
+                   "night_mode", "night_start", "night_end", "pixel_shift", "show_recap", "show_rarest", "show_qr", "countdowns")
 
+RECAP_MIN_MINUTES = 5          # shorter sessions get no recap
+COUNTDOWN_MAX = 6
+RECENT_MAX = 5                  # games the idle art screen cycles through
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 ACH_POLL_SECONDS = 15          # how often unlocks are checked while a game is running
 FRIEND_POLL_SECONDS = 20
 FRIEND_DETAIL_MAX = 12          # details are fetched for up to this many online friends (the cards scroll past 5)
@@ -249,6 +270,27 @@ def clean_text(value, lo, hi):
     return text if lo <= len(text) <= hi else None
 
 
+def clean_countdowns(value):
+    """A list of {"name", "date"} (at most COUNTDOWN_MAX). Entries that do not validate are dropped."""
+    if not isinstance(value, list):
+        return None
+    out = []
+    for item in value[:COUNTDOWN_MAX * 4]:
+        if len(out) >= COUNTDOWN_MAX:
+            break
+        if not isinstance(item, dict):
+            continue
+        name, date = clean_text(item.get("name"), 1, 30), item.get("date")
+        if name is None or not isinstance(date, str) or not DATE_RE.match(date):
+            continue
+        try:
+            datetime.date.fromisoformat(date)
+        except ValueError:
+            continue
+        out.append({"name": name, "date": date})
+    return out
+
+
 def lan_ip():
     """This machine's LAN address. Connecting a UDP socket sends nothing; it only picks the route."""
     for target in ("10.255.255.255", "192.168.255.255"):
@@ -320,6 +362,15 @@ class Config:
             if key == "font":
                 if font_value_ok(value):
                     accepted[key] = value
+                continue
+            if key in ("night_start", "night_end"):
+                if isinstance(value, str) and TIME_RE.match(value):
+                    accepted[key] = value
+                continue
+            if key == "countdowns":
+                cleaned = clean_countdowns(value)
+                if cleaned is not None:
+                    accepted[key] = cleaned
                 continue
             if key == "font_color":
                 if value in ("auto", "accent"):
@@ -957,6 +1008,7 @@ class PyroDisplay:
         self.lock = threading.RLock()
         self.game = None
         self.last_game = None
+        self.recent_games = []          # newest first, up to RECENT_MAX, includes last_game
         self.temps = {"cpu": None, "gpu": None}
         self.sig = None
         self.port = int(cfg.get("port") or 8765)
@@ -982,6 +1034,8 @@ class PyroDisplay:
         self.weather, self.wgeo, self.weather_next = None, None, 0.0
         if demo:
             self.weather = demo_weather()
+        self.recap = None
+        self._rarest_tried, self._prefetched = set(), set()
         self.demo_cycle = -1
         self.demo_friend_fired = set()
         self.status = {"api_error": None, "update": "not checked yet"}
@@ -999,16 +1053,28 @@ class PyroDisplay:
         try:
             data = json.loads(STATE_PATH.read_text())
             self.last_game = data.get("last_game")
+            rec = data.get("recent_games")
+            if isinstance(rec, list):
+                self.recent_games = [g for g in rec if isinstance(g, dict) and g.get("id") and g.get("name")][:RECENT_MAX]
         except (OSError, ValueError):
             pass
         if self.demo and not self.last_game:
             self.last_game = {"kind": "steam", "id": "999998", "name": "Hollow Garden",
-                              "ended": int((time.time() - 5400) * 1000)}
+                              "ended": int((time.time() - 5400) * 1000),
+                              "rarest": {"id": "r1", "name": "Echo Of Eternity",
+                                         "desc": "Complete the chapter without dying once.",
+                                         "icon": "/ach/999998/r1", "pct": 1.8,
+                                         "time": int((time.time() - 9 * 86400) * 1000)}}
+            self.recent_games = [self.last_game,
+                                 {"kind": "steam", "id": "999997", "name": "Neon Drift", "ended": int((time.time() - 86400) * 1000)},
+                                 {"kind": "steam", "id": "999996", "name": "Iron Harvest", "ended": int((time.time() - 3 * 86400) * 1000)}]
+        if self.last_game and not self.recent_games:
+            self.recent_games = [self.last_game]
 
     def _save_state(self):
         try:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
-            STATE_PATH.write_text(json.dumps({"last_game": self.last_game}))
+            STATE_PATH.write_text(json.dumps({"last_game": self.last_game, "recent_games": self.recent_games}))
         except OSError as exc:
             log.warning("could not save state: %s", exc)
 
@@ -1122,11 +1188,14 @@ class PyroDisplay:
                 "pct": pct.get(api),
                 "time": int(a.get("unlocktime", 0)) * 1000,
             }
+        rated = [a for a in done if pct.get(a.get("apiname")) is not None]
+        rare = min(rated, key=lambda a: pct[a["apiname"]]) if rated else None
         locked = [a for a in achs if not a.get("achieved") and pct.get(a.get("apiname")) is not None]
         easiest = max(locked, key=lambda a: pct[a["apiname"]]) if locked else None
         return {"unlocked": len(done), "total": len(achs),
                 "next": ({k: v for k, v in entry(easiest).items() if k != "time"} if easiest else None),
                 "recent": [entry(a) for a in done[:3]],
+                "rarest": entry(rare) if rare else None,
                 "ids": {a["apiname"]: entry(a) for a in done[:12]} if done else {},
                 "all_ids": {a["apiname"] for a in done}}
 
@@ -1176,15 +1245,40 @@ class PyroDisplay:
         threading.Thread(target=self._enrich, args=(appid, info), daemon=True).start()
 
     def stop_game(self):
+        recap = None
         with self.lock:
             g = self.game
             self.game = None
             if g:
-                self.last_game = {"kind": g["kind"], "id": g["id"], "name": g["name"],
-                                  "ended": int(time.time() * 1000)}
+                ended = time.time()
+                self.last_game = {"kind": g["kind"], "id": g["id"], "name": g["name"], "ended": int(ended * 1000)}
+                rare = (g.get("ach") or {}).get("rarest")
+                if rare:
+                    self.last_game["rarest"] = dict(rare)
+                self.recent_games = [self.last_game] + [x for x in self.recent_games
+                                                       if not (x.get("kind") == g["kind"] and str(x.get("id")) == str(g["id"]))]
+                self.recent_games = self.recent_games[:RECENT_MAX]
                 self._save_state()
+                recap = self.build_recap(g, ended)
         if g:
             log.info("game stopped: %s", g["name"])
+        if recap and self.cfg.get("show_recap"):
+            self.recap = recap
+            self.hub.publish("recap", recap)
+
+    def build_recap(self, g, ended):
+        """What you did in the session that just ended, or None for a short one."""
+        minutes = int((ended * 1000 - g["session_start"]) / 60000)
+        if minutes < RECAP_MIN_MINUTES:
+            return None
+        fresh = g.get("_session_ach") or []
+        rated = [a for a in fresh if a.get("pct") is not None]
+        rare = min(rated, key=lambda a: a["pct"]) if rated else None
+        ach = g.get("ach") or {}
+        return {"name": g["name"], "kind": g["kind"], "id": g["id"], "art": self.art_urls(g), "minutes": minutes,
+                "ach_new": len(fresh), "unlocked": ach.get("unlocked"), "total": ach.get("total"),
+                "rare": ({k: rare.get(k) for k in ("name", "icon", "pct")} if rare else None),
+                "at": int(ended * 1000)}
 
     def _enrich(self, appid, info):
         if info["kind"] != "steam":
@@ -1222,11 +1316,42 @@ class PyroDisplay:
                     fresh = [v for k, v in res["ids"].items() if k not in prev]
                     fresh.sort(key=lambda a: a["time"])
                 g["_achieved"] = res["all_ids"]
+                if fresh:
+                    g.setdefault("_session_ach", []).extend(fresh)
                 g["ach"] = {"unlocked": res["unlocked"], "total": res["total"], "recent": res["recent"],
-                            "next": res.get("next")}
+                            "next": res.get("next"), "rarest": res.get("rarest")}
+            self.prefetch_icon(appid, res.get("rarest"))
             for a in fresh:
                 self.hub.publish("achievement", {"game": g["name"], **a})
                 log.info("achievement unlocked: %s", a["name"])
+
+    def prefetch_icon(self, appid, ach):
+        """Cache an achievement icon in the background so it still shows after a restart."""
+        if not ach or (appid, ach["id"]) in self._prefetched:
+            return
+        self._prefetched.add((appid, ach["id"]))
+        threading.Thread(target=self.ach_icon, args=(appid, ach["id"]), daemon=True).start()
+
+    def rarest_tick(self):
+        """Once per run, look up the rarest unlock of the last game if it was never recorded."""
+        if self.demo or not self.cfg.get("show_rarest"):
+            return
+        with self.lock:
+            g, last = self.game, self.last_game
+        if g or not last or last.get("kind") != "steam" or "rarest" in last:
+            return
+        gid = str(last.get("id", ""))
+        if not gid.isdigit() or gid in self._rarest_tried:
+            return
+        self._rarest_tried.add(gid)
+        res = self.fetch_achievements(int(gid))
+        rare = res.get("rarest") if res else None
+        if rare:
+            with self.lock:
+                if self.last_game is last:
+                    last["rarest"] = rare
+                    self._save_state()
+            self.prefetch_icon(int(gid), rare)
 
     # ---- art -------------------------------------------------------------
     def art_file(self, kind, gid, variant):
@@ -1716,11 +1841,20 @@ class PyroDisplay:
             if self.last_game:
                 last = dict(self.last_game)
                 last["art"] = self.art_urls(last)
+            recent = []
+            for rg in self.recent_games[:RECENT_MAX]:
+                item = {k: rg.get(k) for k in ("kind", "id", "name", "ended")}
+                item["art"] = self.art_urls(rg)
+                recent.append(item)
             cfg = {k: self.cfg.get(k) for k in PUBLIC_CFG_KEYS}
             friends = self.friends_view() if self.cfg.get("friends") else []
             nid = self.news_target()
             news = (self.news.get(nid) or (0, None))[1] if (nid and self.cfg.get("show_news")) else None
             download = self.download if self.cfg.get("show_downloads") else None
+            rarest = None
+            if self.cfg.get("show_rarest") and not self.game and self.last_game and self.last_game.get("rarest"):
+                rarest = dict(self.last_game["rarest"])
+                rarest["game"] = self.last_game["name"]
             weather = self.weather
             if weather and not self.demo and time.time() * 1000 - weather["at"] > WEATHER_STALE * 1000:
                 weather = None
@@ -1731,8 +1865,8 @@ class PyroDisplay:
             else:
                 temps = dict(self.temps)
         return {"v": self.web_version, "demo": self.demo, "cfg": cfg, "game": game,
-                "font_faces": font_faces(cfg.get("font")), "friends": friends, "news": news, "download": download, "weather": weather,
-                "last": last, "temps": temps, "addr": self.address(),
+                "font_faces": font_faces(cfg.get("font")), "rarest": rarest, "friends": friends, "news": news, "download": download, "weather": weather,
+                "last": last, "recent": recent, "temps": temps, "addr": self.address(),
                 "avatar": bool(self.demo or self.avatar_path())}
 
     def push_if_changed(self, force=False):
@@ -1792,6 +1926,7 @@ class PyroDisplay:
                         self.friends_tick()
                         self.friend_details_tick()
                         self.news_tick()
+                        self.rarest_tick()
                         self.weather_tick()
                     self.hub.publish("ping", {"now": int(time.time() * 1000)})
                 except Exception:
@@ -1811,6 +1946,7 @@ class PyroDisplay:
             with self.lock:
                 if not self.last_game:
                     self.last_game = last
+                    self.recent_games = [last]
                     self._save_state()
 
     # ---- self-update -----------------------------------------------------
@@ -1941,6 +2077,7 @@ class PyroDisplay:
         for at, pct, name in ((30, 38.0, "Rift Walker"), (55, 1.8, "Echo Of Eternity")):
             if phase > at and at not in self.demo_fired:
                 self.demo_fired.add(at)
+                self.game.setdefault("_session_ach", []).append({"name": name, "icon": "/ach/999999/demo%d" % at, "pct": pct})
                 self.hub.publish("achievement", {
                     "game": self.game["name"], "id": "demo%d" % at, "name": name,
                     "desc": "Complete the chapter without dying once.", "icon": "/ach/999999/demo%d" % at,
@@ -1951,8 +2088,9 @@ class PyroDisplay:
 # HTTP
 # --------------------------------------------------------------------------
 STATIC = {"/": "index.html", "/index.html": "index.html", "/settings": "settings.html",
-          "/logo.svg": "logo.svg", "/loader.html": None}
-CTYPES = {".html": "text/html; charset=utf-8", ".svg": "image/svg+xml",
+          "/logo.svg": "logo.svg", "/loader.html": None, "/sw.js": "sw.js",
+          "/icon-192.png": "icon-192.png", "/icon-512.png": "icon-512.png", "/icon-maskable-512.png": "icon-maskable-512.png"}
+CTYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml",
           ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf", ".otf": "font/otf", ".png": "image/png",
           ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 VIDEO_ROUTE = re.compile(r"^/video/([^/]+)$")
@@ -1960,6 +2098,33 @@ FONT_ROUTE = re.compile(r"^/font/(b|u)/([^/]+)$")
 ART_ROUTE = re.compile(r"^/art/(steam|shortcut)/(\d+)/(portrait|hero)$")
 ACH_ROUTE = re.compile(r"^/ach/(\d+)/([^/]+)$")
 FAVATAR_ROUTE = re.compile(r"^/favatar/(\d{1,20})$")
+
+
+def qr_svg(text, border=2):
+    """A QR code as an SVG (black modules on white, with a quiet zone), made with the bundled qrcodegen."""
+    qr = qrcodegen.QrCode.encode_text(text, qrcodegen.QrCode.Ecc.MEDIUM)
+    n = qr.get_size()
+    cells = []
+    for y in range(n):
+        x = 0
+        while x < n:                                   # merge horizontal runs into one rectangle
+            if qr.get_module(x, y):
+                start = x
+                while x < n and qr.get_module(x, y):
+                    x += 1
+                cells.append("M%d,%dh%dv1h-%dz" % (start + border, y + border, x - start, x - start))
+            else:
+                x += 1
+    size = n + border * 2
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" shape-rendering="crispEdges">'
+            '<rect width="100%%" height="100%%" fill="#fff"/><path d="%s" fill="#000"/></svg>' % (size, size, "".join(cells))).encode()
+
+
+def backup_payload(app):
+    """Display settings as a portable file. API keys and Steam IDs are never included."""
+    return {"app": "pyrodisplay", "format": 1, "version": app.version,
+            "exported": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "settings": {k: app.cfg.get(k) for k in UI_KEYS}}
 
 
 def make_handler(app):
@@ -1994,14 +2159,35 @@ def make_handler(app):
             if path == "/health":
                 return self._send(200, b"ok", "text/plain")
             if path == "/manifest.webmanifest":
-                manifest = {"name": "PyroDisplay", "short_name": "PyroDisplay", "start_url": "/",
-                            "display": "fullscreen", "background_color": "#000000", "theme_color": "#000000",
-                            "icons": [{"src": "/logo.svg", "sizes": "any", "type": "image/svg+xml"}]}
+                manifest = {"id": "/", "name": "PyroDisplay", "short_name": "PyroDisplay", "start_url": "/", "scope": "/",
+                            "display": "fullscreen", "display_override": ["fullscreen", "standalone"],
+                            "orientation": "any", "background_color": "#000000", "theme_color": "#000000",
+                            "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                                      {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                                      {"src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+                                      {"src": "/logo.svg", "sizes": "any", "type": "image/svg+xml"}]}
                 return self._send(200, json.dumps(manifest).encode(), "application/manifest+json")
             if path == "/api/state":
                 return self._json(app.with_clock(app.snapshot()))
             if path == "/api/status":
                 return self._json(self._status())
+            if path == "/api/backup":
+                body = json.dumps(backup_payload(app), indent=2).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Disposition", 'attachment; filename="pyrodisplay-settings.json"')
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if path == "/qr.svg":
+                query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                target = (query.get("p") or ["/settings"])[0]
+                if target not in ("/", "/settings"):
+                    target = "/settings"
+                host = app.address() or self.headers.get("Host") or "localhost:%d" % app.port
+                return self._send(200, qr_svg("http://%s%s" % (host, target)), "image/svg+xml", "max-age=60")
             if path == "/api/config":
                 return self._json({k: app.cfg.get(k) for k in UI_KEYS})
             if path == "/api/videos":
@@ -2220,10 +2406,22 @@ def make_handler(app):
                     app.cfg.update_ui({"boot_video": ""})
                 app.push_if_changed()
                 return self._json({"ok": True})
+            if route == "/api/restore":
+                try:
+                    body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", "0")), 16384)).decode("utf-8"))
+                    settings = body.get("settings") if isinstance(body, dict) and body.get("app") == "pyrodisplay" else None
+                    if not isinstance(settings, dict):
+                        raise ValueError
+                except (ValueError, OSError, AttributeError):
+                    return self._json({"error": "this is not a PyroDisplay settings file"}, 400)
+                wanted = {k: v for k, v in settings.items() if k in UI_KEYS}
+                accepted = app.cfg.update_ui(wanted)
+                app.push_if_changed()
+                return self._json({"accepted": sorted(accepted), "skipped": sorted(set(wanted) - set(accepted))})
             if route != "/api/config":
                 return self._send(404, b"not found", "text/plain")
             try:
-                length = min(int(self.headers.get("Content-Length", "0")), 4096)
+                length = min(int(self.headers.get("Content-Length", "0")), 8192)
                 changes = json.loads(self.rfile.read(length).decode("utf-8"))
                 if not isinstance(changes, dict):
                     raise ValueError

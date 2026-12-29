@@ -65,6 +65,10 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
 #ipchip:empty{display:none}
 #tog{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;cursor:pointer;
   background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);-webkit-tap-highlight-color:transparent}
+#fs{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;cursor:pointer;padding:0;
+  background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);-webkit-tap-highlight-color:transparent}
+#fs[hidden]{display:none}
+#fs svg{width:24px;height:24px;stroke:#d5deec;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #tog svg{width:24px;height:24px;stroke:#d5deec;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- game ---------- */
@@ -125,6 +129,120 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
 .i-logo .name{margin-top:60px;font-size:34px;font-weight:700;letter-spacing:.42em;padding-left:.42em;color:var(--fg)}
 @keyframes float{0%,100%{transform:translateY(-8px)}50%{transform:translateY(8px)}}
 @keyframes pulse{0%{transform:scale(.55);opacity:.75}100%{transform:scale(1.7);opacity:0}}
+
+/* ---------- 2.0: countdown, rarest unlock, QR, recap, night ---------- */
+#i-count,#i-rarest,#i-qr{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+  padding:calc(var(--band,0px) + 24px) 36px 90px;background:radial-gradient(90% 50% at 50% 18%,rgba(var(--accent),.22),transparent 70%),var(--bg)}
+.x-label{font-size:22px;letter-spacing:.3em;padding-left:.3em;text-transform:uppercase;color:var(--dim);margin-bottom:22px}
+.c-wrap,.r-wrap,.q-wrap{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0}
+.c-name{font-size:56px;font-weight:800;line-height:1.1;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.c-num{font-size:270px;font-weight:800;line-height:1;margin-top:10px;font-variant-numeric:tabular-nums;color:color-mix(in srgb,rgb(var(--accent)) 70%,#fff);text-shadow:0 0 60px rgba(var(--accent),.45)}
+.c-num.word{font-size:110px;letter-spacing:.06em;padding:60px 0}
+.c-unit{font-size:38px;letter-spacing:.34em;padding-left:.34em;color:var(--dim);margin-top:4px}
+.c-unit:empty{display:none}
+.c-more{margin-top:46px;width:100%;display:flex;flex-direction:column;gap:10px}
+.c-more:empty{display:none}
+.c-row{display:flex;justify-content:space-between;align-items:center;gap:16px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px 22px;font-size:27px;min-width:0}
+.c-row b{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c-row span{color:var(--dim);white-space:nowrap}
+.r-icon{width:250px;height:250px;border-radius:30px;overflow:hidden;background:#0b0f16;box-shadow:0 0 0 3px rgba(255,200,80,.55),0 0 90px rgba(255,190,60,.35),0 24px 50px rgba(0,0,0,.55);flex:none}
+.r-icon img{width:100%;height:100%;object-fit:cover;display:block}
+.r-txt{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%}
+.r-name{font-size:50px;font-weight:800;line-height:1.1;margin-top:38px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.r-desc{font-size:26px;line-height:1.3;color:var(--fg2);margin-top:14px;max-width:92%;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.r-pct{font-size:32px;font-weight:800;letter-spacing:.06em;margin-top:26px;color:#ffc850}
+.r-game{font-size:22px;color:var(--dim);margin-top:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q-card{width:400px;height:400px;background:#fff;border-radius:26px;padding:12px;box-shadow:0 0 90px rgba(var(--accent),.3),0 24px 50px rgba(0,0,0,.5);flex:none}
+.q-card img{width:100%;height:100%;display:block}
+.q-txt{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%}
+.q-title{font-size:44px;font-weight:800;letter-spacing:.08em;margin-top:40px}
+.q-addr{font-size:24px;color:var(--dim);margin-top:12px;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.portrait.mid .c-name,.portrait.short .c-name{font-size:36px}
+.portrait.mid .c-num,.portrait.short .c-num{font-size:150px}
+.portrait.mid .c-num.word,.portrait.short .c-num.word{font-size:64px;padding:30px 0}
+.portrait.mid .c-unit,.portrait.short .c-unit{font-size:24px}
+.portrait.mid .c-more,.portrait.short .c-more{margin-top:24px;gap:8px}
+.portrait.mid .c-row,.portrait.short .c-row{font-size:19px;padding:10px 16px;border-radius:14px}
+.portrait.mid .r-icon,.portrait.short .r-icon{width:150px;height:150px;border-radius:20px}
+.portrait.mid .r-name,.portrait.short .r-name{font-size:32px;margin-top:22px}
+.portrait.mid .r-desc,.portrait.short .r-desc{font-size:18px}
+.portrait.mid .r-pct,.portrait.short .r-pct{font-size:22px;margin-top:14px}
+.portrait.mid .q-card,.portrait.short .q-card{width:250px;height:250px;border-radius:18px;padding:8px}
+.portrait.mid .q-title,.portrait.short .q-title{font-size:28px;margin-top:22px}
+.portrait.mid .q-addr,.portrait.short .q-addr{font-size:17px}
+.portrait.mid .x-label,.portrait.short .x-label{font-size:16px;margin-bottom:14px}
+.portrait.mid #i-count,.portrait.mid #i-rarest,.portrait.mid #i-qr,.portrait.short #i-count,.portrait.short #i-rarest,.portrait.short #i-qr{padding:calc(var(--band,0px) + 70px) 24px 60px}
+.landscape #i-count,.landscape #i-rarest,.landscape #i-qr{padding:22px 60px 78px}
+.landscape .c-wrap,.landscape .r-wrap,.landscape .q-wrap{flex-direction:row;justify-content:center;gap:60px}
+.landscape .c-main{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+.landscape .c-more{margin-top:140px;width:42%;flex:none}
+.landscape.narrow .c-more{margin-top:20px;width:100%}
+.landscape .c-name{font-size:44px}
+.landscape .c-num{font-size:190px}
+.landscape .c-num.word{font-size:84px;padding:30px 0}
+.landscape .c-row{font-size:23px}
+.landscape .r-txt{align-items:flex-start;text-align:left;flex:1}
+.landscape .r-icon{width:210px;height:210px}
+.landscape .r-name{margin-top:0;font-size:42px}
+.landscape .r-desc{max-width:100%;font-size:22px}
+.landscape .r-pct{font-size:26px;margin-top:16px}
+.landscape .q-txt{align-items:flex-start;text-align:left}
+.landscape .q-card{width:280px;height:280px}
+.landscape .q-title{margin-top:0;font-size:38px}
+.landscape.narrow .c-wrap,.landscape.narrow .r-wrap,.landscape.narrow .q-wrap{gap:36px}
+.landscape.narrow .c-num{font-size:150px}
+.landscape.narrow .r-icon{width:170px;height:170px}
+.landscape.narrow .q-card{width:230px;height:230px}
+.landscape.narrow .r-name,.landscape.narrow .q-title{font-size:34px}
+
+#recap{z-index:38;background:#04060a;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;
+  padding:calc(var(--band,0px) + 24px) 36px 80px;transition:opacity .7s ease,visibility 0s linear .7s}
+#recap.on{transition:opacity .7s ease,visibility 0s}
+#recap>*:not(.i-bg){position:relative;max-width:100%}
+#recap.on~#cclock,#recap.on~#cdate{visibility:hidden}
+.rc-label{font-size:24px;letter-spacing:.34em;padding-left:.34em;color:color-mix(in srgb,rgb(var(--accent)) 65%,#fff);font-weight:700}
+.rc-name{font-size:54px;font-weight:800;line-height:1.1;margin-top:18px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rc-time{font-size:170px;font-weight:800;line-height:1;margin-top:34px;font-variant-numeric:tabular-nums;text-shadow:0 0 60px rgba(var(--accent),.45)}
+.rc-time small{font-size:.28em;font-weight:700;color:var(--dim);margin:0 .25em 0 .06em;letter-spacing:.04em}
+.rc-sub{font-size:22px;letter-spacing:.3em;padding-left:.3em;color:var(--dim);margin-top:6px}
+.rc-stats{display:flex;gap:16px;margin-top:46px;justify-content:center;flex-wrap:wrap}
+.rc-stats:empty{display:none}
+.rc-stat{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:16px 30px;min-width:190px}
+.rc-stat b{display:block;font-size:50px;font-weight:800;font-variant-numeric:tabular-nums}
+.rc-stat span{font-size:18px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.rc-rare{display:flex;align-items:center;gap:18px;margin-top:30px;background:rgba(255,200,80,.1);border:1px solid rgba(255,200,80,.35);border-radius:22px;padding:12px 24px 12px 14px;text-align:left;max-width:100%}
+.rc-rare[hidden]{display:none}
+.rc-rare img{width:76px;height:76px;border-radius:14px;object-fit:cover;flex:none}
+.rc-rare i{display:block;font-style:normal;font-size:16px;letter-spacing:.2em;text-transform:uppercase;color:#ffc850}
+.rc-rare b{display:block;font-size:26px;font-weight:700;margin-top:2px}
+.rc-rare span{font-size:19px;color:var(--dim)}
+.portrait.mid .rc-name,.portrait.short .rc-name{font-size:34px}
+.portrait.mid .rc-time,.portrait.short .rc-time{font-size:100px;margin-top:18px}
+.portrait.mid .rc-stats,.portrait.short .rc-stats{margin-top:24px;gap:10px}
+.portrait.mid .rc-stat,.portrait.short .rc-stat{min-width:0;padding:10px 18px;border-radius:16px}
+.portrait.mid .rc-stat b,.portrait.short .rc-stat b{font-size:32px}
+.portrait.mid .rc-stat span,.portrait.short .rc-stat span{font-size:13px}
+.portrait.mid .rc-rare,.portrait.short .rc-rare{margin-top:18px;padding:8px 16px 8px 10px}
+.portrait.mid .rc-rare img,.portrait.short .rc-rare img{width:52px;height:52px}
+.portrait.mid .rc-rare b,.portrait.short .rc-rare b{font-size:19px}
+.landscape #recap{padding:22px 60px 78px}
+.landscape #recap{padding:14px 60px 66px}
+.landscape .rc-label{font-size:18px}
+.landscape .rc-name{font-size:32px;margin-top:6px;-webkit-line-clamp:1}
+.landscape .rc-time{font-size:88px;margin-top:6px}
+.landscape .rc-sub{display:none}
+.landscape .rc-stats{margin-top:8px;gap:12px}
+.landscape .rc-stat{padding:8px 22px;min-width:0;border-radius:16px}
+.landscape .rc-stat b{font-size:30px}
+.landscape .rc-stat span{font-size:14px}
+.landscape .rc-rare{margin-top:10px;padding:6px 18px 6px 8px}
+.landscape .rc-rare img{width:50px;height:50px}
+.landscape .rc-rare b{font-size:21px}
+
+#night{position:absolute;inset:0;z-index:55;background:#000;opacity:0;pointer-events:none;transition:opacity 4s ease}
+html.night #dock{opacity:0}
+html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opacity:.7}
+#stage>section,#cclock,#cdate{translate:var(--px,0) var(--py,0)}
 
 /* ---------- boot intro (styles: pulse, neon, glitch, warp, minimal, or the user's own video) ---------- */
 #boot{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;overflow:hidden}
@@ -607,6 +725,14 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
       <div class="w-main"><div class="w-now"><div class="w-top"><div class="w-ico" id="w-ico"></div><div class="w-temp" id="w-temp"></div></div>
         <div class="w-cond" id="w-cond"></div><div class="w-hl" id="w-hl"></div><div class="w-meta" id="w-meta"></div></div>
         <div class="w-days" id="w-days"></div></div></div>
+    <div class="i-scene" id="i-count"><div class="x-label">Countdown</div>
+      <div class="c-wrap"><div class="c-main"><div class="c-name" id="c-name"></div><div class="c-num" id="c-num"></div><div class="c-unit" id="c-unit"></div></div>
+        <div class="c-more" id="c-more"></div></div></div>
+    <div class="i-scene" id="i-rarest"><div class="x-label">Rarest achievement</div>
+      <div class="r-wrap"><div class="r-icon"><img id="r-icon" alt=""></div>
+        <div class="r-txt"><div class="r-name" id="r-name"></div><div class="r-desc" id="r-desc"></div><div class="r-pct" id="r-pct"></div><div class="r-game" id="r-game"></div></div></div></div>
+    <div class="i-scene" id="i-qr"><div class="q-wrap"><div class="q-card"><img id="q-img" alt=""></div>
+        <div class="q-txt"><div class="q-title">SCAN FOR SETTINGS</div><div class="q-addr" id="q-addr"></div></div></div></div>
     <div class="i-scene" id="i-friends"><div class="f-head" id="f-head"></div><div class="f-list" id="f-list"></div></div>
   </section>
 
@@ -647,6 +773,14 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
     <video id="b-video" muted playsinline preload="auto"></video>
   </section>
 
+  <section id="recap" class="layer">
+    <div class="i-bg"><img class="fillimg kb" id="rc-bg" alt=""></div>
+    <div class="rc-label">SESSION COMPLETE</div><div class="rc-name" id="rc-name"></div>
+    <div class="rc-time" id="rc-time"></div><div class="rc-sub">PLAYED</div>
+    <div class="rc-stats" id="rc-stats"></div>
+    <div class="rc-rare" id="rc-rare" hidden><img id="rc-rare-img" alt=""><div><i>Rarest unlock</i><b id="rc-rare-name"></b><span id="rc-rare-pct"></span></div></div>
+  </section>
+
   <section id="ach" class="layer">
     <div class="rays"></div><div class="vig"></div><div class="parts" id="a-parts"></div>
     <div class="box">
@@ -667,7 +801,9 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
   <div id="ftoast"><div class="av"><img id="ft-av" alt=""><i></i></div>
     <div class="tx"><div class="nm" id="ft-nm"></div><div class="ac" id="ft-ac"></div><div class="fg" id="ft-fg"></div></div>
     <img class="cv" id="ft-cv" alt=""></div>
+  <div id="night"></div>
   <div id="dock"><span id="ipchip"></span>
+    <button id="fs" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <a id="tog" href="/settings" aria-label="Open settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
   </div>
 </div>
@@ -680,7 +816,7 @@ var params=new URLSearchParams(location.search);
 var preview=params.get("preview");
 var stage=$("#stage");
 var S=null, offset=0, tz=0, standby=true, firstState=true, introPlaying=false;
-var lastMsg=0, es=null, idleScene=(params.get("preview")==="friends"?"friends":(params.get("preview")==="weather"?"weather":"art")), idleTimer=null, achQueue=[], achBusy=false, loadedVersion=null;
+var artIdx=0, lastMsg=0, es=null, idleScene=(["friends","weather","countdown","rarest","qr"].indexOf(params.get("preview"))>=0?params.get("preview"):"art"), idleTimer=null, achQueue=[], achBusy=false, loadedVersion=null;
 
 function pad(n){return n<10?"0"+n:""+n}
 function serverNow(){return Date.now()+offset}
@@ -757,6 +893,26 @@ function applyTheme(name){
   lock(); document.addEventListener("visibilitychange",function(){ if(!document.hidden) lock(); });
 })();
 
+/* full-screen button (browsers that allow it, not already an installed app, not the Pi kiosk) */
+(function(){
+  var b=document.getElementById("fs"); if(!b) return;
+  var el=document.documentElement;
+  var standalone=(window.matchMedia&&(matchMedia("(display-mode: fullscreen)").matches||matchMedia("(display-mode: standalone)").matches))||navigator.standalone;
+  if(params.get("kiosk")==="1"||standalone||!(document.fullscreenEnabled||document.webkitFullscreenEnabled)) return;
+  b.hidden=false;
+  function inFs(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+  b.addEventListener("click",function(){
+    try{
+      if(inFs()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); }
+      else{ var p=(el.requestFullscreen||el.webkitRequestFullscreen).call(el); if(p&&p.catch) p.catch(function(){}); }
+    }catch(e){}
+  });
+  function sync(){ b.title=b.ariaLabel=inFs()?"Exit full screen":"Full screen"; }   // the same button leaves full screen again
+  document.addEventListener("fullscreenchange",sync); document.addEventListener("webkitfullscreenchange",sync);
+})();
+// register the (do-nothing) service worker where the browser allows it, so the page can be installed as an app
+try{ if("serviceWorker" in navigator && params.get("kiosk")!=="1") navigator.serviceWorker.register("/sw.js").catch(function(){}); }catch(e){}
+
 /* show the mouse cursor for a few seconds after it moves (it is hidden for the kiosk) */
 (function(){
   var t=null;
@@ -787,6 +943,7 @@ function connect(){
   es.addEventListener("state",function(e){lastMsg=Date.now();onState(JSON.parse(e.data));});
   es.addEventListener("achievement",function(e){lastMsg=Date.now();queueAch(JSON.parse(e.data));});
   es.addEventListener("friend",function(e){lastMsg=Date.now();queueFriend(JSON.parse(e.data));});
+  es.addEventListener("recap",function(e){lastMsg=Date.now();showRecap(JSON.parse(e.data));});
   es.addEventListener("ping",function(e){lastMsg=Date.now();var d=JSON.parse(e.data);offset=d.now-Date.now();});
   es.onerror=function(){ if(es.readyState===2) setTimeout(connect,3000); };
 }
@@ -805,7 +962,9 @@ function onState(s){
   if(first && preview==="boot") playIntro();
   if(first && (preview==="friend"||preview==="friends")) setTimeout(demoFriendToast,1500);
   if(first && (preview==="ach"||preview==="rare"||preview==="legend")) setTimeout(demoAch,1200);
-  fit(); render();
+  if(s.game&&preview!=="recap") hideRecap();
+  if(first && preview==="recap") setTimeout(function(){showRecap(demoRecap(),true);},1200);
+  fit(); render(); applyNight(); applyShift();
 }
 
 /* ---------- scenes ---------- */
@@ -909,13 +1068,15 @@ function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return
 function renderIdle(){
   var cfg=S.cfg, last=S.last, land=stage.classList.contains("landscape");
   var mode=cfg.idle_mode;
-  if(last){
-    $("#i-title").textContent=last.name;
-    $("#i-label").textContent="Last played \u00b7 "+ago(last.ended);
+  var shown=last;
+  if(last&&mode==="rotate"&&S.recent&&S.recent.length) shown=S.recent[artIdx%S.recent.length];   // cycles through the last few games
+  if(shown){
+    $("#i-title").textContent=shown.name;
+    $("#i-label").textContent=(shown===last||shown===S.recent[0]?"Last played":"Recently played")+" \u00b7 "+ago(shown.ended);
     var bg=$("#i-bg-img");
-    if(land){ bg.onerror=function(){setSrc(bg,last.art.portrait);}; setSrc(bg,last.art.hero); }
-    else setSrc(bg,last.art.portrait);
-    var card=$("#i-card-img"); card.onload=function(){accentFrom(card);}; setSrc(card,last.art.portrait);
+    if(land){ bg.onerror=function(){setSrc(bg,shown.art.portrait);}; setSrc(bg,shown.art.hero); }
+    else setSrc(bg,shown.art.portrait);
+    var card=$("#i-card-img"); card.onload=function(){accentFrom(card);}; setSrc(card,shown.art.portrait);
   }
   $("#i-news").textContent=newsLine(S.news);
   var fl=friendList(), fr=fl.length>0;
@@ -926,13 +1087,19 @@ function renderIdle(){
   if(want==="friends"&&!fr) want=order[0];
   if(want==="weather"&&order.indexOf("weather")<0) want=order[0];
   setOn("#i-art",want==="art"); setOn("#i-logo",want==="logo"); setOn("#i-friends",want==="friends"); setOn("#i-weather",want==="weather");
+  setOn("#i-count",want==="countdown"); setOn("#i-rarest",want==="rarest"); setOn("#i-qr",want==="qr");
   if(want==="friends") paintFriends(fl);
   if(want==="weather") paintWeather();
+  if(want==="countdown") paintCount();
+  if(want==="rarest") paintRarest();
+  if(want==="qr") paintQR();
   var rotating=mode==="rotate"&&order.length>1;
   if(rotating){ if(!idleTimer) idleTimer=setInterval(function(){
       if(!S||S.game||standby) return;
       var o=idleOrder();
-      idleScene=o[(o.indexOf(idleScene)+1)%o.length]; renderIdle();},22000); }
+      idleScene=o[(o.indexOf(idleScene)+1)%o.length];
+      if(idleScene==="art") artIdx++;                 // next game each time the art screen comes round
+      renderIdle();},22000); }
   else if(idleTimer){clearInterval(idleTimer);idleTimer=null;}
 }
 
@@ -953,6 +1120,7 @@ function tick(){
   $("#cdate").innerHTML="<b>"+["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getUTCDay()]+"</b><span>"+
     ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]+" "+d.getUTCDate()+"</span>";
   hourly(d);
+  applyNight(); applyShift();
   if(S&&S.game) $("#s-session").textContent=fmtDur((serverNow()-S.game.session_start)/1000);
   fitClock();
 }
@@ -1075,6 +1243,104 @@ function demoAch(){
   queueAch({name:"Rift Walker",desc:"Complete the chapter without dying once.",icon:"/ach/0/demo",pct:rare});
 }
 
+/* ---------- night schedule and pixel shift ---------- */
+function hm(v,def){ var m=/^(\d\d):(\d\d)$/.exec(v||""); return m?(+m[1])*60+(+m[2]):def; }
+function nightActive(){
+  if(!S||!S.cfg) return false;
+  if(preview==="night") return true;
+  if((S.cfg.night_mode||"off")==="off") return false;
+  var d=new Date(serverNow()+tz*60000), m=d.getUTCHours()*60+d.getUTCMinutes();
+  var a=hm(S.cfg.night_start,1380), b=hm(S.cfg.night_end,420);
+  if(a===b) return false;
+  return a<b?(m>=a&&m<b):(m>=a||m<b);
+}
+function applyNight(){
+  var on=nightActive(), mode=(S&&S.cfg&&S.cfg.night_mode)||"off", lvl=0;
+  if(mode==="off") mode="dim";
+  if(on) lvl=(mode==="dark"&&!(S&&S.game))?1:.72;     // dark: black while idle, only dimmed during a game
+  var n=$("#night"); if(n&&n.getAttribute("data-l")!==String(lvl)){ n.setAttribute("data-l",String(lvl)); n.style.opacity=lvl; }
+  document.documentElement.classList.toggle("night",on);
+}
+var PX=[[-3,-3],[0,-3],[3,-3],[3,0],[3,3],[0,3],[-3,3],[-3,0],[0,0]];
+function applyShift(){     // nudge the picture a few pixels every minute so nothing stays on the same pixels
+  var on=!S||!S.cfg||S.cfg.pixel_shift!==false, p=on?PX[Math.floor(serverNow()/60000)%PX.length]:[0,0];
+  var r=document.documentElement.style; r.setProperty("--px",p[0]+"px"); r.setProperty("--py",p[1]+"px");
+}
+
+/* ---------- countdowns ---------- */
+function dayDiff(str){
+  var p=String(str).split("-"), d=new Date(serverNow()+tz*60000);
+  return Math.round((Date.UTC(+p[0],+p[1]-1,+p[2])-Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))/86400000);
+}
+function demoCountdowns(){
+  var t=serverNow()+tz*60000;
+  function f(n){ var d=new Date(t+n*86400000); return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate()); }
+  return [{name:"Road Trip",date:f(12)},{name:"Game Night",date:f(3)},{name:"Release Day",date:f(46)},{name:"Birthday",date:f(130)}];
+}
+function cdList(){
+  var l=(S&&S.cfg&&S.cfg.countdowns)||[];
+  if(preview==="countdown"&&!l.length) l=demoCountdowns();
+  return l.map(function(c){ return {name:c.name,days:dayDiff(c.date)}; })
+    .filter(function(c){ return c.days>=0; }).sort(function(a,b){ return a.days-b.days; });
+}
+function paintCount(){
+  var l=cdList(); if(!l.length) return;
+  var f=l[0], num=$("#c-num");
+  $("#c-name").textContent=f.name;
+  num.classList.toggle("word",f.days<2);
+  num.textContent=f.days===0?"TODAY":f.days===1?"TOMORROW":String(f.days);
+  $("#c-unit").textContent=f.days<2?"":"DAYS";
+  $("#c-more").innerHTML=l.slice(1,5).map(function(c){
+    return '<div class="c-row"><b>'+esc(c.name)+'</b><span>'+(c.days===0?"Today":c.days===1?"Tomorrow":c.days+" days")+'</span></div>'; }).join("");
+}
+
+/* ---------- rarest achievement, QR ---------- */
+function demoRarest(){
+  return {name:"Echo Of Eternity",desc:"Complete the chapter without dying once.",icon:"/ach/999998/r1",pct:1.8,time:Date.now()-9*86400000,game:"Sample Quest"};
+}
+function rarestData(){
+  var r=S&&S.rarest; if(!r&&preview==="rarest") r=demoRarest();
+  return r||null;
+}
+function paintRarest(){
+  var r=rarestData(); if(!r) return;
+  setSrc($("#r-icon"),r.icon);
+  $("#r-name").textContent=r.name; $("#r-desc").textContent=r.desc||"Secret achievement";
+  $("#r-pct").textContent=r.pct==null?"":(r.pct<5?"ULTRA RARE \u00b7 ":r.pct<20?"RARE \u00b7 ":"")+r.pct+"% of players";
+  var when=""; try{ when=new Date(r.time).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}); }catch(e){}
+  $("#r-game").textContent=(r.game||"")+(r.game&&when?" \u00b7 ":"")+(when?"Unlocked "+when:"");
+}
+function qrOn(){ return !!(S&&S.cfg&&S.cfg.show_qr)||preview==="qr"; }
+function paintQR(){
+  setSrc($("#q-img"),"/qr.svg?p=/settings");
+  $("#q-addr").textContent=(S&&S.addr)||location.host;
+}
+
+/* ---------- session recap ---------- */
+var recapTimer=null;
+function demoRecap(){
+  return {name:"Sample Quest",minutes:62,ach_new:3,unlocked:12,total:30,rare:{name:"Echo Of Eternity",icon:"/ach/999998/r1",pct:1.8},
+    art:S&&S.last?S.last.art:null};
+}
+function hideRecap(){ clearTimeout(recapTimer); setOn("#recap",false); }
+function showRecap(r,force){
+  if(!force&&(standby||introPlaying||(S&&S.game))) return;
+  var land=stage.classList.contains("landscape"), bg=$("#rc-bg");
+  if(r.art){ bg.onerror=function(){ setSrc(bg,r.art.portrait); }; setSrc(bg,land?r.art.hero:r.art.portrait); }
+  $("#rc-name").textContent=r.name;
+  var m=Math.max(0,r.minutes|0);
+  $("#rc-time").innerHTML=m<60?m+"<small>min</small>":Math.floor(m/60)+"<small>h</small>"+pad(m%60)+"<small>m</small>";
+  var st="";
+  if(r.ach_new>0) st+='<div class="rc-stat"><b>+'+(r.ach_new|0)+'</b><span>Achievements</span></div>';
+  if(r.total>0) st+='<div class="rc-stat"><b>'+(r.unlocked|0)+' / '+(r.total|0)+'</b><span>Completed</span></div>';
+  $("#rc-stats").innerHTML=st;
+  var rr=$("#rc-rare"); rr.hidden=!r.rare;
+  if(r.rare){ setSrc($("#rc-rare-img"),r.rare.icon); $("#rc-rare-name").textContent=r.rare.name;
+    $("#rc-rare-pct").textContent=r.rare.pct==null?"":r.rare.pct+"% of players"; }
+  clearTimeout(recapTimer); setOn("#recap",true);
+  recapTimer=setTimeout(hideRecap,14000);
+}
+
 /* ---------- weather ---------- */
 var WX={0:["Clear","clear"],1:["Mostly clear","clear"],2:["Partly cloudy","pcloud"],3:["Overcast","cloud"],45:["Fog","fog"],48:["Fog","fog"],
   51:["Light drizzle","rain"],53:["Drizzle","rain"],55:["Heavy drizzle","rain"],56:["Freezing drizzle","rain"],57:["Freezing drizzle","rain"],
@@ -1135,6 +1401,9 @@ function idleOrder(){
   var o=[]; if(S&&S.last) o.push("art"); o.push("logo");
   if(friendList().length) o.push("friends");
   if(wxData()) o.push("weather");
+  if(cdList().length) o.push("countdown");
+  if(rarestData()) o.push("rarest");
+  if(qrOn()) o.push("qr");
   return o;
 }
 
