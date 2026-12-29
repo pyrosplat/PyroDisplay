@@ -19,7 +19,7 @@
   "intro_mark": "logo",
   "font": "system",
   "font_color": "auto",
-  "auto_update": true,
+  "auto_update": false,
   "update_channel": "release",
   "update_repo": "pyrosplat/PyroDisplay",
   "update_check_minutes": 5,

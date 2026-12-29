@@ -1422,6 +1422,48 @@ class Version2Tests(unittest.TestCase):
         app.schema_miss[7] = 0
         self.assertIn("A", app.get_schema(7))
 
+    def test_countdown_time_of_day(self):
+        got = pd.clean_countdowns([{"name": "A", "date": "2027-01-30", "time": "20:30"},
+                                   {"name": "B", "date": "2027-01-30", "time": "25:00"},
+                                   {"name": "C", "date": "2027-01-30", "time": "00:00"},
+                                   {"name": "D", "date": "2027-01-30"}])
+        self.assertEqual(got, [{"name": "A", "date": "2027-01-30", "time": "20:30"},
+                               {"name": "B", "date": "2027-01-30"}, {"name": "C", "date": "2027-01-30"},
+                               {"name": "D", "date": "2027-01-30"}])         # a bad time is ignored, midnight is the default
+
+    def test_background_styles_are_validated(self):
+        app = self.make_app()
+        got = app.cfg.update_ui({"scene_bg": "grid", "logo_bg": "waves"})
+        self.assertEqual(got, {"scene_bg": "grid", "logo_bg": "waves"})
+        self.assertEqual(app.cfg.update_ui({"scene_bg": "profile", "logo_bg": "fire"}), {})   # profile is for the logo screen only
+        self.assertIn("scene_bg", pd.PUBLIC_CFG_KEYS)
+
+    def test_updates_are_manual_by_default(self):
+        app = self.make_app()
+        self.assertFalse(app.cfg.get("auto_update"))
+        old_check, old_apply = updater.check_for_update, updater.apply_update
+        applied = []
+        updater.check_for_update = lambda repo, channel, local: {"version": "9.9.9", "tarball": "https://example.invalid/t"}
+        updater.apply_update = lambda *a: applied.append(a)
+        old_env = os.environ.get("PYRODISPLAY_SUPERVISED")
+        os.environ["PYRODISPLAY_SUPERVISED"] = "1"
+        try:
+            found = app.check_update()
+            self.assertEqual(found["version"], "9.9.9")
+            self.assertEqual(applied, [])                           # found, but nothing installed without a click
+            self.assertEqual(app.update_found["version"], "9.9.9")
+            self.assertIn("9.9.9", app.status["update"])
+            self.assertTrue(app.can_apply_update())
+        finally:
+            updater.check_for_update, updater.apply_update = old_check, old_apply
+            if old_env is None:
+                os.environ.pop("PYRODISPLAY_SUPERVISED", None)
+            else:
+                os.environ["PYRODISPLAY_SUPERVISED"] = old_env
+        app.update_found = None
+        with self.assertRaises(ValueError):
+            app.install_update()
+
     def test_qr_svg_and_backup_roundtrip(self):
         svg = pd.qr_svg("http://192.168.1.50:8765/settings")
         self.assertTrue(svg.startswith(b"<svg") and b"<path" in svg and b'viewBox="0 0 ' in svg)
@@ -1455,6 +1497,22 @@ class Version2LiveTests(unittest.TestCase):
         conn.request(method, path, body, {"Content-Type": "application/json"} if body is not None else {})
         resp = conn.getresponse()
         return resp.status, resp.read(), resp.getheader("Content-Type"), resp
+
+    def test_update_routes(self):
+        self.app.update_found = None
+        self.assertEqual(self.req("POST", "/api/update/apply", b"{}")[0], 409)       # nothing found yet
+        old = updater.check_for_update
+        updater.check_for_update = lambda repo, channel, local: {"version": "9.9.9", "tarball": "https://example.invalid/t"}
+        try:
+            status, body, _, _ = self.req("POST", "/api/update/check", b"{}")
+        finally:
+            updater.check_for_update = old
+        info = json.loads(body)
+        self.assertEqual((status, info["update_available"]), (200, "9.9.9"))
+        self.assertIn("update_can_apply", info)
+        if not self.app.can_apply_update():
+            self.assertEqual(self.req("POST", "/api/update/apply", b"{}")[0], 409)   # unsupervised copies never swap themselves
+        self.app.update_found = None
 
     def test_qr_route(self):
         status, body, ctype, _ = self.req("GET", "/qr.svg?p=/settings")

@@ -59,8 +59,8 @@ Give your devices a DHCP reservation. Windows temps come from MSI Afterburner (l
 - Game art, players, session and total time, achievements, CPU/GPU temps
 - 8 themes, 5 startup animations (or your own video), 12 fonts or your own
 - Friends online with cards, popups and a "WITH" chip (names show on screen; turn off if others can see)
-- Idle screens: recent games (last 5), weather, countdowns, rarest achievement, QR code to open settings
-- Logo screen background: animated aurora (default), your Steam profile background (animated ones play), or plain
+- Idle screens: recent games (last 5), weather, live countdowns (days plus a ticking HH:MM:SS, optional time of day), rarest achievement, QR code to open settings
+- Animated backgrounds in your theme colours for the idle screens (aurora, drifting stars, waves, neon grid, or random), and your Steam profile background on the logo screen
 - Session recap after games of 5+ minutes
 - Night mode (dim or dark on a schedule) and pixel shift against burn-in
 - Settings backup and restore (display settings only, never keys)
@@ -71,7 +71,7 @@ Custom logo: put `logo.svg` or `logo.png` in `~/.local/share/pyrodisplay/` (Wind
 
 ## Updates
 
-The server checks GitHub Releases every 5 minutes and updates itself (tested first, rolled back if it fails). Set `"auto_update": false` to turn it off. To publish: match `server/VERSION` to a new tag, push, create a Release. Config is in `~/.config/pyrodisplay/config.json` (Windows: `%APPDATA%\PyroDisplay\`).
+Updates are manual: Settings > Updates shows when a new release exists and installs it on request (tested first, rolled back if it fails). Turn on "Install updates automatically" there if you prefer. To publish: match `server/VERSION` to a new tag, push, create a Release. Config is in `~/.config/pyrodisplay/config.json` (Windows: `%APPDATA%\PyroDisplay\`).
 
 ## Troubleshooting
 

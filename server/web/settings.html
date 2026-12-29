@@ -44,7 +44,7 @@ input[type=time],input[type=date]{color-scheme:dark}
 .cdadd button,button.act{background:var(--acc);color:#04121c;border:0;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:700;cursor:pointer;min-height:42px}
 #qrbox{background:#fff;border-radius:14px;padding:8px;width:190px;height:190px;margin:8px 0}
 #qrbox img{width:100%;height:100%;display:block}
-#bmsg{font-size:14px;min-height:18px;margin:6px 0;color:var(--acc)}#bmsg.err{color:#ff8a8a}
+#bmsg,#updmsg{font-size:14px;min-height:18px;margin:6px 0;color:var(--acc)}#bmsg.err,#updmsg.err{color:#ff8a8a}
 button.mini,label.mini{display:inline-flex;align-items:center;background:#1d2736;color:var(--fg);border:1px solid #2b3647;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer;min-height:42px;text-decoration:none}
 button.mini:hover,label.mini:hover{background:#26334a}
 button.mini.danger{color:#ffb4b4}
@@ -142,8 +142,10 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
     <div class="body">
       <label class="row"><span class="lab">Idle screen<div class="hint">What shows when no game is running</div></span>
         <span class="ctl"><select id="idle_mode"><option value="rotate">Rotate: last game and logo</option><option value="last_game">Last played game</option><option value="logo">Logo only</option></select></span></label>
+      <label class="row"><span class="lab">Other idle screens<div class="hint">Background behind friends, weather, countdown, rarest and QR</div></span>
+        <span class="ctl"><select id="scene_bg"><option value="aurora">Aurora</option><option value="stars">Drifting stars</option><option value="waves">Waves</option><option value="grid">Neon grid</option><option value="random">Random</option><option value="off">Plain</option></select></span></label>
       <label class="row"><span class="lab">Logo screen background<div class="hint">Profile uses your equipped Steam profile background (animated ones play). Needs a Steam API key and a public profile</div></span>
-        <span class="ctl"><select id="logo_bg"><option value="aurora">Animated aurora</option><option value="profile">My Steam profile background</option><option value="off">Plain</option></select></span></label>
+        <span class="ctl"><select id="logo_bg"><option value="aurora">Aurora</option><option value="stars">Drifting stars</option><option value="waves">Waves</option><option value="grid">Neon grid</option><option value="random">Random</option><option value="profile">My Steam profile background</option><option value="off">Plain</option></select></span></label>
       <label class="row"><span class="lab">Standby<div class="hint">When the PC is off or asleep</div></span>
         <span class="ctl"><select id="standby"><option value="dim_clock">Dim clock</option><option value="dark">Dark</option></select></span></label>
     </div>
@@ -235,9 +237,23 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
         <span class="ctl"><select id="show_qr"><option value="false">Off</option><option value="true">On</option></select></span></label>
       <div class="sub3" style="margin-top:14px">Countdowns (up to 6, shown on the idle screen until the day arrives)</div>
       <div id="cdlist"></div>
-      <div class="cdadd"><input type="text" id="cd_name" maxlength="30" placeholder="Name, e.g. Road trip"><input type="date" id="cd_date"><button type="button" id="cd_add">Add</button></div>
+      <div class="cdadd"><input type="text" id="cd_name" maxlength="30" placeholder="Name, e.g. Road trip"><input type="date" id="cd_date"><input type="time" id="cd_time" title="Time of day (optional)"><button type="button" id="cd_add">Add</button></div>
       <div class="hint" id="cdmsg" style="margin-top:6px"></div>
       <div class="btns"><a href="/?preview=countdown" target="_blank">Countdown</a><a href="/?preview=rarest" target="_blank">Rarest</a><a href="/?preview=recap" target="_blank">Recap</a><a href="/?preview=qr" target="_blank">QR</a></div>
+    </div>
+  </details>
+
+  <details class="sec" id="s-update">
+    <summary><h2>Updates</h2><span class="sum" id="sum-update"></span></summary>
+    <div class="body">
+      <div id="updline" class="hint" style="font-size:15px">Checking...</div>
+      <div class="btns">
+        <button class="mini" id="updcheck" type="button">Check for updates</button>
+        <button class="mini" id="updapply" type="button" style="display:none">Install update</button>
+      </div>
+      <div id="updmsg"></div>
+      <label class="row"><span class="lab">Install updates automatically<div class="hint">Off by default. When on, new releases install themselves within minutes</div></span>
+        <span class="ctl"><select id="auto_update"><option value="false">Off</option><option value="true">On</option></select></span></label>
     </div>
   </details>
 
@@ -292,7 +308,7 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
   <a id="tog" href="/" aria-label="Back to the display" title="Back to the display"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></a>
 </div>
 <script>
-var ids=["orientation","landscape_rotation","idle_mode","standby","clock_24h","show_temps","show_ip","intro_mark","boot_video_fit","friends","friend_alerts","show_news","show_downloads","hourly_intro","weather","weather_units","night_mode","pixel_shift","show_recap","show_rarest","show_qr","logo_bg"];
+var ids=["orientation","landscape_rotation","idle_mode","standby","clock_24h","show_temps","show_ip","intro_mark","boot_video_fit","friends","friend_alerts","show_news","show_downloads","hourly_intro","weather","weather_units","night_mode","pixel_shift","show_recap","show_rarest","show_qr","logo_bg","scene_bg","auto_update"];
 var texts=["boot_title","boot_subtitle","weather_place"];
 var STYLES=[["pulse","Pulse"],["neon","Neon"],["glitch","Glitch"],["warp","Warp"],["minimal","Minimal"],["video","My video"],["cycle","Cycle"],["random","Random"]];
 // keep THEMES in step with index.html
@@ -361,7 +377,7 @@ function paint(){
 function paintCountdowns(){
   var l=cfg.countdowns||[], host=$("cdlist");
   host.innerHTML=l.length?l.map(function(c,i){
-    return '<div class="cdrow"><div>'+esc(c.name)+'<br><span>'+esc(c.date)+'</span></div><button type="button" data-i="'+i+'">Remove</button></div>';
+    return '<div class="cdrow"><div>'+esc(c.name)+'<br><span>'+esc(c.date)+(c.time?' '+esc(c.time):'')+'</span></div><button type="button" data-i="'+i+'">Remove</button></div>';
   }).join(""):'<div class="hint">No countdowns yet.</div>';
   q("#cdlist button").forEach(function(b){ b.onclick=function(){
     var n=(cfg.countdowns||[]).filter(function(_,i){return i!==+b.dataset.i;}); save({countdowns:n}); }; });
@@ -509,13 +525,37 @@ function pills(s){
     row("Friends",s.friends==null?"not checked yet":(typeof s.friends==="string"?s.friends:s.friends+" online"));
   $("sum-more").textContent=s.update||"";
 }
+function updPanel(s){
+  var line=$("updline"), ap=$("updapply"), sm=$("sum-update");
+  if(s.update_available){
+    line.textContent="Version "+s.update_available+" is available (you have "+s.version+").";
+    ap.style.display="inline-flex"; ap.textContent="Install "+s.update_available; ap.disabled=!s.update_can_apply;
+    if(!s.update_can_apply) $("updmsg").textContent="This copy cannot restart itself, so install it by hand (see the README).";
+    sm.textContent="Update available";
+  } else {
+    var t=s.update_checked?new Date(s.update_checked*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):null;
+    line.textContent=(s.update||"Not checked yet")+(t?" (checked "+t+")":"");
+    ap.style.display="none"; sm.textContent="v"+s.version;
+  }
+}
+function updMsg(t,err){ var m=$("updmsg"); m.textContent=t||""; m.className=err?"err":""; }
+function waitForRestart(version){
+  updMsg("Installing "+version+". The display restarts in a few seconds...");
+  var tries=0, t=setInterval(function(){
+    tries++;
+    fetch("/api/status",{cache:"no-store"}).then(function(r){return r.json()}).then(function(s){
+      if(s.version===version){ clearInterval(t); updMsg("Updated to "+version+". Reloading..."); setTimeout(function(){location.reload();},1200); }
+    }).catch(function(){});
+    if(tries>40){ clearInterval(t); updMsg("Still waiting. Check the display in a minute, or look at the log.",true); }
+  },3000);
+}
 function loadStatus(){
   return fetch("/api/status").then(function(r){return r.json()}).then(function(s){
     lastAddr=s.addr; steamName=s.steam_name;
     var wx=$("wxstatus"); if(wx) wx.textContent=(cfg.weather&&cfg.weather_place)?(s.weather?("Status: "+s.weather):"Looking up the location..."):"";
     if(s.steam_name) $("usesteam").style.display="inline-flex";
     if(s.avatar) $("avatarthumb").style.display="inline-block";
-    pills(s); paint();
+    pills(s); updPanel(s); paint();
   });
 }
 
@@ -557,8 +597,8 @@ $("cd_add").addEventListener("click",function(){
   if(!n||!d){ m.textContent="Enter a name and pick a date"; m.style.color="#ff8a8a"; return; }
   if(l.length>=6){ m.textContent="You can have up to 6 countdowns"; m.style.color="#ff8a8a"; return; }
   m.textContent="";
-  save({countdowns:l.concat([{name:n,date:d}])}).then(function(acc){
-    if("countdowns" in acc){ $("cd_name").value=""; $("cd_date").value=""; }
+  save({countdowns:l.concat([{name:n,date:d,time:$("cd_time").value||undefined}])}).then(function(acc){
+    if("countdowns" in acc){ $("cd_name").value=""; $("cd_date").value=""; $("cd_time").value=""; }
     else { m.textContent="That was not accepted. Check the name and date"; m.style.color="#ff8a8a"; }
   });
 });
@@ -611,6 +651,22 @@ fetch("/api/config").then(function(r){return r.json()}).then(function(c){
   cfg=c; paint(); return loadVideos(c.boot_video||"");
 }).then(loadStatus);
 setInterval(function(){ if(!document.hidden) loadStatus(); },15000);
+$("updcheck").addEventListener("click",function(){
+  var b=this; b.disabled=true; updMsg("Checking GitHub...");
+  fetch("/api/update/check",{method:"POST"}).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});}).then(function(x){
+    b.disabled=false;
+    if(!x.ok){ updMsg(x.j.error||"Could not check",true); return; }
+    updMsg(x.j.update_available?"":"You are up to date."); updPanel(x.j);
+  }).catch(function(){ b.disabled=false; updMsg("Could not reach the server",true); });
+});
+$("updapply").addEventListener("click",function(){
+  if(!confirm("Install the update now? The display restarts for a few seconds.")) return;
+  var b=this; b.disabled=true;
+  fetch("/api/update/apply",{method:"POST"}).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j};});}).then(function(x){
+    if(!x.ok){ b.disabled=false; updMsg(x.j.error||"Update failed",true); return; }
+    waitForRestart(x.j.version);
+  }).catch(function(){ b.disabled=false; updMsg("Could not reach the server",true); });
+});
 
 // sections are dealt into independent columns, so opening one never pushes the other columns down
 (function(){

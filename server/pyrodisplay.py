@@ -73,7 +73,8 @@ DEFAULTS = {
     "weather": False,                # weather scene on the idle screen (Open-Meteo, no key needed)
     "weather_place": "",             # a city or ZIP/postal code, for example "Austin, TX" or 78701
     "weather_units": "f",            # f | c
-    "logo_bg": "aurora",             # aurora | profile | off: background of the logo idle screen
+    "scene_bg": "aurora",            # aurora | stars | waves | grid | random | off: animated background behind friends, weather, countdown, rarest and QR screens
+    "logo_bg": "aurora",             # aurora | stars | waves | grid | random | profile | off: background of the logo idle screen
     "boot_video": "",                # file name inside the videos folder
     "boot_video_fit": "cover",       # cover (fill, may crop) | contain (whole video, black bars)
     "intro_mark": "logo",            # logo | avatar (your Steam profile picture)
@@ -91,7 +92,7 @@ DEFAULTS = {
     "show_rarest": True,             # idle scene with the rarest achievement of your last game
     "show_qr": False,                # idle scene with a QR code that opens the settings on a phone
     "countdowns": [],                # up to 6 of {"name": "...", "date": "YYYY-MM-DD"}
-    "auto_update": True,
+    "auto_update": False,            # off: Settings shows when an update exists and you choose to install it
     "update_channel": "release",   # release | main
     "update_repo": "pyrosplat/PyroDisplay",
     "update_check_minutes": 5,
@@ -106,7 +107,7 @@ UI_CHOICES = {
     "landscape_rotation": (90, 270),
     "standby": ("dim_clock", "dark"),
     "idle_mode": ("rotate", "last_game", "logo"),
-    "logo_bg": ("aurora", "profile", "off"),
+    "logo_bg": ("aurora", "stars", "waves", "grid", "random", "profile", "off"),
     "clock_24h": (True, False),
     "show_temps": (True, False),
     "show_ip": (True, False),
@@ -126,6 +127,8 @@ UI_CHOICES = {
     "show_recap": (True, False),
     "show_rarest": (True, False),
     "show_qr": (True, False),
+    "auto_update": (True, False),
+    "scene_bg": ("aurora", "stars", "waves", "grid", "random", "off"),
 }
 TEXT_LIMITS = {"boot_title": (1, 24), "boot_subtitle": (0, 32), "weather_place": (0, 60)}      # allowed length range
 UI_KEYS = tuple(UI_CHOICES) + tuple(TEXT_LIMITS) + ("boot_video", "font", "font_color", "night_start", "night_end", "countdowns")
@@ -133,7 +136,7 @@ PUBLIC_CFG_KEYS = ("orientation", "landscape_rotation", "standby", "idle_mode",
                    "clock_24h", "show_temps", "show_ip", "theme", "boot_title", "boot_subtitle",
                    "boot_style", "boot_video", "boot_video_fit", "intro_mark", "font", "font_color",
                    "hourly_intro", "weather", "weather_units", "friends", "friend_alerts", "show_news", "show_downloads",
-                   "night_mode", "night_start", "night_end", "pixel_shift", "show_recap", "show_rarest", "show_qr", "countdowns", "logo_bg")
+                   "night_mode", "night_start", "night_end", "pixel_shift", "show_recap", "show_rarest", "show_qr", "countdowns", "logo_bg", "scene_bg", "auto_update")
 
 RECAP_MIN_MINUTES = 5          # shorter sessions get no recap
 COUNTDOWN_MAX = 6
@@ -276,7 +279,7 @@ def clean_text(value, lo, hi):
 
 
 def clean_countdowns(value):
-    """A list of {"name", "date"} (at most COUNTDOWN_MAX). Entries that do not validate are dropped."""
+    """A list of {"name", "date", optional "time"} (at most COUNTDOWN_MAX). Entries that do not validate are dropped."""
     if not isinstance(value, list):
         return None
     out = []
@@ -292,7 +295,11 @@ def clean_countdowns(value):
             datetime.date.fromisoformat(date)
         except ValueError:
             continue
-        out.append({"name": name, "date": date})
+        entry = {"name": name, "date": date}
+        at = item.get("time")
+        if isinstance(at, str) and TIME_RE.match(at) and at != "00:00":      # optional time of day; midnight is the default
+            entry["time"] = at
+        out.append(entry)
     return out
 
 
@@ -1038,6 +1045,8 @@ class PyroDisplay:
         self.art_fail = {}
         self.schema = {}
         self.schema_miss = {}
+        self.update_found = None
+        self.update_lock = threading.Lock()
         self.pct = {}
         self.names = {}
         self.sgdb_ids = {}
@@ -2109,22 +2118,39 @@ class PyroDisplay:
             minutes = 5
         return int(max(5, min(1440, minutes)) * 60)
 
+    def can_apply_update(self):
+        """Only a launcher that restarts us (systemd, the Windows launcher, the desktop app) can finish an update."""
+        return "INVOCATION_ID" in os.environ or bool(os.environ.get("PYRODISPLAY_SUPERVISED"))
+
     def check_update(self):
-        if not self.cfg.get("auto_update"):
-            self.status["update"] = "auto-update off"
-            return
+        """Look for a newer release. Installs it only when auto_update is on; otherwise Settings offers it."""
         found = updater.check_for_update(self.cfg.get("update_repo"), self.cfg.get("update_channel"), self.version)
+        self.update_found = found
+        self.status["update_checked"] = int(time.time())
         if not found:
             self.status["update"] = "up to date (%s)" % self.version
-            return
+            return None
         log.info("update available: %s -> %s", self.version, found["version"])
-        if "INVOCATION_ID" not in os.environ and not os.environ.get("PYRODISPLAY_SUPERVISED"):
-            self.status["update"] = "update %s available (not started by the service launcher)" % found["version"]
-            return
-        updater.apply_update(APP_DIR, found["tarball"], found["version"])
-        log.info("updated to %s, restarting", found["version"])
-        logging.shutdown()
-        os._exit(0)          # systemd / the Windows launcher restarts the service on the new build
+        if not self.can_apply_update():
+            self.status["update"] = "update %s available (not started by the service launcher, so install it by hand)" % found["version"]
+            return found
+        if self.cfg.get("auto_update"):
+            self.install_update()
+        self.status["update"] = "update %s available" % found["version"]
+        return found
+
+    def install_update(self):
+        """Download, test and swap in the update found by check_update, then restart on it."""
+        with self.update_lock:
+            found = self.update_found
+            if not found:
+                raise ValueError("no update has been found yet, check first")
+            if not self.can_apply_update():
+                raise ValueError("this copy was not started by a launcher that can restart it")
+            updater.apply_update(APP_DIR, found["tarball"], found["version"])
+            log.info("updated to %s, restarting", found["version"])
+            logging.shutdown()
+            os._exit(0)          # systemd / the launcher restarts the service on the new build
 
     # ---- demo ------------------------------------------------------------
     def _demo_friends(self):
@@ -2539,6 +2565,27 @@ def make_handler(app):
                 self._json({"ok": True})
                 threading.Timer(0.3, app.quit_server).start()
                 return
+            if route == "/api/update/check":
+                try:
+                    app.check_update()
+                except Exception as exc:
+                    app.status["update"] = "check failed: %s" % exc
+                    return self._json({"error": "could not check: %s" % exc}, 502)
+                return self._json(self._status())
+            if route == "/api/update/apply":
+                if not app.update_found:
+                    return self._json({"error": "no update found, check first"}, 409)
+                if not app.can_apply_update():
+                    return self._json({"error": "this copy cannot restart itself, install the update by hand"}, 409)
+                version = app.update_found["version"]
+                def go():
+                    try:
+                        app.install_update()
+                    except Exception as exc:
+                        app.status["update"] = "update failed: %s" % exc
+                        log.warning("update failed: %s", exc)
+                threading.Timer(0.3, go).start()
+                return self._json({"ok": True, "version": version})
             if route == "/api/video":
                 return self._upload_video()
             if route == "/api/font":
@@ -2609,6 +2656,9 @@ def make_handler(app):
                 "profile_bg": app.status.get("profile_bg"),
                 "version": app.version,
                 "update": app.status.get("update"),
+                "update_available": (app.update_found or {}).get("version"),
+                "update_can_apply": app.can_apply_update(),
+                "update_checked": app.status.get("update_checked"),
                 "addr": app.address(),
                 "steam_name": app.profile.get("name") or None,
                 "avatar": bool(app.demo or app.avatar_path()),
