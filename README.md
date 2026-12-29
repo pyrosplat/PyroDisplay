@@ -1,89 +1,81 @@
 # PyroDisplay
 
-A marquee for your Steam Machine. A small 480x1920 screen shows what you are playing: cover art, players online, play time, achievements, temps. It plays a startup animation at boot, an effect on every achievement, and shows recent games, weather and more when idle.
+A live marquee for your Steam games. Shows what you are playing, achievements, friends, weather and more on a small screen, a second monitor, a phone or a tablet.
 
-The PC runs a small server and serves one web page. A Raspberry Pi is just a kiosk browser pointed at it.
+<p align="center"><img src="docs/img/playing-wide.png" alt="PyroDisplay showing the last played game"></p>
 
-```
-Steam Machine (Bazzite)  --  LAN  -->  Raspberry Pi  -->  8.8" 480x1920 display
-```
+<p align="center">
+<img src="docs/img/playing.png" width="19%" alt="Last played">
+<img src="docs/img/rarest.png" width="19%" alt="Rarest achievement">
+<img src="docs/img/friends.png" width="19%" alt="Friends">
+<img src="docs/img/weather.png" width="19%" alt="Weather">
+<img src="docs/img/logo.png" width="19%" alt="Logo screen">
+</p>
 
-## You need
+<details><summary>Landscape layouts</summary>
 
-- Bazzite / any systemd Linux, or Windows 10/11 (Python 3.8+ only for the script installs)
-- Raspberry Pi 3B or newer, fresh Raspberry Pi OS Lite
-- A free [Steam Web API key](https://steamcommunity.com/dev/apikey) and a public Steam profile (game details public)
-- Optional: [SteamGridDB key](https://www.steamgriddb.com/profile/preferences/api) for non-Steam game art
+<img src="docs/img/friends-wide.png" alt="Friends, landscape">
+<img src="docs/img/weather-wide.png" alt="Weather, landscape">
+<img src="docs/img/rarest-wide.png" alt="Rarest achievement, landscape">
+</details>
 
-## Install
+## Get it
 
-**Easiest: the [download page](https://pyrosplat.github.io/PyroDisplay/)**. It picks the right file for your device (enable GitHub Pages: Settings > Pages > main branch, `/docs`). **The desktop app** (Windows or Linux): from the [latest Release](https://github.com/pyrosplat/PyroDisplay/releases/latest): `PyroDisplay_x.y.z_x64-setup.exe` for Windows, `.deb` or `.AppImage` for Linux (use the AppImage on Bazzite). It needs no Python on Windows. On first start it asks what the PC is for: **run PyroDisplay for this PC** (the server, on the computer you play on) and/or **also show the display on this PC** (e.g. a second monitor). A PC that only shows another one runs no server and needs no firewall change. Change it any time in the app window. It sits in the system tray, starts at login if you tick it, and lets you switch between your computers ("Find computers on my network"). Allow it through the firewall when asked. Windows may warn about an unknown publisher because the installer is not code-signed. Use either the app or the scripts below on one PC, not both.
+**[Download page](https://pyrosplat.github.io/PyroDisplay/)** picks the right file for your device.
 
-**Android app** (phone or tablet as a second screen). Download `PyroDisplay-x.y.z.apk` from the same Release, allow "install unknown apps" for your browser, and open it. It finds your computers on the Wi-Fi, runs full screen and keeps the screen on. Long-press for the menu (switch computer, settings, app update).
+| Device | What to use |
+|---|---|
+| Windows / Linux PC | The desktop app from the [latest release](https://github.com/pyrosplat/PyroDisplay/releases/latest) |
+| Android phone or tablet | `PyroDisplay-x.y.z.apk` from the same release |
+| Raspberry Pi 3B+ panel | `sudo ./pi/install.sh http://PC-IP:8765` |
+| Anything else | Open `http://PC-IP:8765/` in a browser |
 
-**Or with scripts:**
+## Quick start
 
-**PC (Bazzite / Linux):**
+1. Install the app on the PC you play on and choose **Run PyroDisplay for this PC**.
+2. Open Settings, paste a free [Steam API key](https://steamcommunity.com/dev/apikey) and press **Save and test**. Your Steam profile (game details) must be public.
+3. Open the display on any device. Install the app there, untick **Run PyroDisplay for this PC**, and it finds your PC by itself.
+
+## What it does
+
+- Game art, players online, session time, achievements, CPU/GPU temps
+- Idle screens: recent games, friends, weather, countdowns, rarest achievement, QR code
+- 8 themes, animated backgrounds, 5 startup animations (or your own video), custom fonts
+- Night mode, pixel shift, session recap, settings backup
+- Tap the display to jump to the next idle screen
+
+<details><summary>Install with scripts instead</summary>
 
 ```bash
-git clone https://github.com/pyrosplat/PyroDisplay.git
-cd PyroDisplay
-./steamos/install.sh
+git clone https://github.com/pyrosplat/PyroDisplay.git && cd PyroDisplay
+./steamos/install.sh                                # Bazzite / Linux PC
+sudo ./pi/install.sh http://PC-IP:8765 && sudo reboot   # Raspberry Pi
 ```
 
-**PC (Windows)**, in PowerShell:
+Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File windows\install.ps1`
 
-```powershell
-powershell -ExecutionPolicy Bypass -File windows\install.ps1
-```
+Open port 8765 on the PC. Windows temps need MSI Afterburner running.
+</details>
 
-**Raspberry Pi:**
+<details><summary>Customising</summary>
 
-```bash
-git clone https://github.com/pyrosplat/PyroDisplay.git
-cd PyroDisplay
-sudo ./pi/install.sh http://PC-IP:8765
-sudo reboot
-```
+- Settings: `http://PC-IP:8765/settings` (changes apply instantly)
+- Preview a screen: `/?preview=countdown`, `rarest`, `qr`, `recap`, `weather`, `logo`, `friends`
+- Custom logo: `logo.svg` or `logo.png` in `~/.local/share/pyrodisplay/` (Windows: `%LOCALAPPDATA%\PyroDisplay\`)
+- Videos: MP4 (H.264), 5-15 s, under 20 MB
+- Non-Steam games: add them to Steam first
+- Updates: Settings > Updates (manual by default)
+</details>
 
-Optional on the Pi: `sudo bash ./pi/boot-splash.sh` swaps the boot text for a looping animation (`--remove` undoes it).
+<details><summary>Troubleshooting</summary>
 
-Give your devices a DHCP reservation. Windows temps come from MSI Afterburner (left running); without it they are hidden.
-
-## Use
-
-- **Settings:** open `http://PC-IP:8765/settings` on any device. Changes apply instantly.
-- **Other screens:** open `http://PC-IP:8765/` on any monitor, tablet or phone. It fits portrait or landscape (`?orient=landscape` to force).
-- **Borderless app:** `msedge.exe --app=http://PC-IP:8765/ --start-fullscreen` (Windows installer makes this shortcut), or `chromium --app=...` on Linux. On a phone, tap the full-screen button; a true installed app needs https.
-
-## Features
-
-- Game art, players, session and total time, achievements, CPU/GPU temps
-- 8 themes, 5 startup animations (or your own video), 12 fonts or your own
-- Friends online with cards, popups and a "WITH" chip (names show on screen; turn off if others can see)
-- Idle screens: recent games (last 5), weather, live countdowns (days plus a ticking HH:MM:SS, optional time of day), rarest achievement, QR code to open settings
-- Animated backgrounds in your theme colours for the idle screens (aurora, drifting stars, waves, neon grid, or random), and your Steam profile background on the logo screen
-- Session recap after games of 5+ minutes
-- Night mode (dim or dark on a schedule) and pixel shift against burn-in
-- Settings backup and restore (display settings only, never keys)
-
-Weather uses Open-Meteo (no key); set a city or ZIP in Settings. Preview any screen with `/?preview=countdown`, `rarest`, `qr`, `recap`, `night`, `weather`, `logo` or `friends`.
-
-Custom logo: put `logo.svg` or `logo.png` in `~/.local/share/pyrodisplay/` (Windows: `%LOCALAPPDATA%\PyroDisplay\`). Videos: MP4 (H.264), 5-15 s, under 20 MB, made for your screen shape. Non-Steam games: add them to Steam.
-
-## Updates
-
-Updates are manual: Settings > Updates shows when a new release exists and installs it on request (tested first, rolled back if it fails). Turn on "Install updates automatically" there if you prefer. To publish: match `server/VERSION` to a new tag, push, create a Release. Config is in `~/.config/pyrodisplay/config.json` (Windows: `%APPDATA%\PyroDisplay\`).
-
-## Troubleshooting
-
-- **Pi black screen / cannot connect:** `journalctl -u pyrodisplay-kiosk -b`. Open port 8765 on the PC (`sudo firewall-cmd --permanent --add-port=8765/tcp && sudo firewall-cmd --reload`; Windows: the installer prints the command) and check `http://PC-IP:8765/health`.
-- **No achievements:** the Status box in Settings shows what is missing.
+- **Pi black screen:** `journalctl -u pyrodisplay-kiosk -b`, then check `http://PC-IP:8765/health`
+- **No achievements:** the Status box in Settings shows what is missing
 - **Logs:** `journalctl --user -u pyrodisplay -f` (Windows: `%LOCALAPPDATA%\PyroDisplay\pyrodisplay.log`)
 - **Try without Steam:** `python3 server/pyrodisplay.py --demo`
+- Windows warns about an unknown publisher because the installer is not code-signed
+</details>
 
-## Support and license
+---
 
-Made by PyroSplat. [ko-fi.com/pyrocac](https://ko-fi.com/pyrocac)
-
-CC BY-NC-SA 4.0: free for personal use with credit, not for commercial use. See `LICENSE`. QR generator: Nayuki's QR Code library (MIT, in `server/qrcodegen.py`).
+Made by PyroSplat · [Support on Ko-fi](https://ko-fi.com/pyrocac) · CC BY-NC-SA 4.0 (free for personal use, see `LICENSE`) · QR code library: Nayuki (MIT)

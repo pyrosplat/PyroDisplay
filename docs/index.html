@@ -1,53 +1,115 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>PyroDisplay - download</title>
+<html lang="en"><head><meta charset="utf-8"><title>PyroDisplay - a live marquee for your Steam games</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Shows what you are playing, achievements, friends and weather on a second screen, phone or Raspberry Pi panel.">
+<meta property="og:title" content="PyroDisplay"><meta property="og:image" content="img/playing-wide.png">
 <style>
-:root{--bg:#0b0e14;--card:#121826;--line:#232c3b;--fg:#e8eef8;--dim:#8d97a8;--acc:#38bdf8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,"Segoe UI",sans-serif;padding:28px 18px}
-main{max-width:640px;margin:0 auto}h1{font-size:28px;margin:0 0 6px}h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:30px 0 10px}
-p{color:var(--dim);margin:0 0 12px}a{color:var(--acc)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
-.big{display:block;text-align:center;background:var(--acc);color:#04121c;font-weight:700;font-size:18px;border-radius:12px;padding:15px;text-decoration:none;margin:12px 0 4px}
-.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
-code{display:block;background:#0b0e14;border:1px solid #2b3647;border-radius:8px;padding:10px;font-size:13px;overflow-x:auto;color:var(--fg);white-space:pre}
-small{color:var(--dim)}
+:root{--bg:#0b0e14;--card:#121826;--line:#232c3b;--fg:#e8eef8;--dim:#98a2b5;--acc:#38bdf8}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,"Segoe UI",sans-serif}
+main{max-width:980px;margin:0 auto;padding:0 18px 60px}
+a{color:var(--acc)}p{color:var(--dim);margin:0 0 12px}
+header{text-align:center;padding:44px 0 22px}
+h1{font-size:clamp(34px,7vw,56px);margin:0 0 8px;letter-spacing:-.02em}
+.tag{font-size:clamp(16px,2.6vw,20px);color:var(--dim);max-width:640px;margin:0 auto 22px}
+h2{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:46px 0 14px}
+.hero{display:block;width:100%;border-radius:14px;border:1px solid var(--line);margin:26px 0 0}
+.btn{display:inline-block;background:var(--acc);color:#04121c;font-weight:700;font-size:18px;border-radius:12px;padding:14px 26px;text-decoration:none}
+.btn.alt{background:#1d2736;color:var(--fg);border:1px solid #2b3647;font-weight:600;font-size:15px;padding:12px 18px}
+#note{display:block;margin-top:10px;font-size:13px;color:var(--dim)}
+.gal{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x proximity}
+.gal figure{margin:0;flex:0 0 auto;width:176px;scroll-snap-align:start}
+.gal img{width:100%;display:block;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
+.gal figcaption{font-size:13px;color:var(--dim);text-align:center;margin-top:6px}
+.wide{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:6px}
+.wide img{width:100%;display:block;border-radius:12px;border:1px solid var(--line);cursor:zoom-in}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;counter-reset:s}
+.step,.dev{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.step::before{counter-increment:s;content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#04121c;font-weight:800;margin-bottom:10px}
+.step b,.dev b{display:block;margin-bottom:4px}.step p,.dev p{margin:0;font-size:15px}
+.devs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.dev .btn{margin-top:12px;font-size:14px;padding:10px 14px}
+code{background:#0b0e14;border:1px solid #2b3647;border-radius:6px;padding:2px 6px;font-size:13px;color:var(--fg)}
+pre{background:#0b0e14;border:1px solid #2b3647;border-radius:8px;padding:10px;font-size:13px;overflow-x:auto;margin:10px 0 0;white-space:pre-wrap;word-break:break-all}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 16px;margin-bottom:8px}
+summary{cursor:pointer;padding:14px 0;font-weight:600}details p{margin:0 0 14px}
+footer{text-align:center;margin-top:50px;color:var(--dim);font-size:14px}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;place-items:center;z-index:9;cursor:zoom-out;padding:14px}
+#zoom.on{display:grid}#zoom img{max-width:100%;max-height:100%;border-radius:12px}
 </style></head><body><main>
-<h1>PyroDisplay</h1>
-<p>A live stats display for your Steam games. Install it on the PC you play on, or on a phone, tablet or second screen to show it.</p>
-<div class="card" id="pick"><b id="what">Detecting your device...</b><a class="big" id="btn" href="https://github.com/pyrosplat/PyroDisplay/releases/latest">All downloads</a><small id="note"></small></div>
-<h2>Which one do I need?</h2>
-<div class="card">
-  <div class="row"><span><b>Windows PC</b><br><small>Installer. Choose <i>run PyroDisplay for this PC</i> on the computer you play on.</small></span></div>
-  <div class="row"><span><b>Linux, SteamOS, Bazzite</b><br><small>AppImage (make it executable, then run it) or the .deb.</small></span></div>
-  <div class="row"><span><b>Android phone or tablet</b><br><small>APK. It finds your PC on the Wi-Fi by itself.</small></span></div>
-  <div class="row"><span><b>iPhone, iPad, any browser</b><br><small>Open the display address of your PC (shown in the app) in the browser and add it to the Home Screen.</small></span></div>
+
+<header>
+  <h1>PyroDisplay</h1>
+  <p class="tag">A live marquee for your Steam games. Shows what you are playing, achievements, friends and weather on a second screen, a phone or a small panel.</p>
+  <a class="btn" id="btn" href="https://github.com/pyrosplat/PyroDisplay/releases/latest">Download</a>
+  <span id="note"></span>
+  <img class="hero" src="img/playing-wide.png" alt="PyroDisplay showing the last played game">
+</header>
+
+<h2>See it in action</h2>
+<div class="gal">
+  <figure><img src="img/playing.png" alt="Last played game" loading="lazy"><figcaption>Last played</figcaption></figure>
+  <figure><img src="img/rarest.png" alt="Rarest achievement" loading="lazy"><figcaption>Rarest achievement</figcaption></figure>
+  <figure><img src="img/friends.png" alt="Friends online" loading="lazy"><figcaption>Friends</figcaption></figure>
+  <figure><img src="img/weather.png" alt="Weather" loading="lazy"><figcaption>Weather</figcaption></figure>
+  <figure><img src="img/logo.png" alt="Logo screen" loading="lazy"><figcaption>Logo screen</figcaption></figure>
 </div>
-<h2>Raspberry Pi panel</h2>
-<div class="card"><p>On the Pi, from a copy of the repository:</p><code>sudo ./pi/install.sh http://PC-IP:8765</code><p style="margin-top:10px"><small>Details are in the <a href="https://github.com/pyrosplat/PyroDisplay#readme">README</a>.</small></p></div>
-<h2>More</h2>
-<p><a href="https://github.com/pyrosplat/PyroDisplay">Source code</a> · <a href="https://github.com/pyrosplat/PyroDisplay/releases">All releases</a> · <a href="https://ko-fi.com/pyrocac">Support on Ko-fi</a><br><small>Created by PyroSplat. Free for non-commercial use (CC BY-NC-SA 4.0).</small></p>
+<p>It fits any shape. The same screens in landscape:</p>
+<div class="wide">
+  <img src="img/friends-wide.png" alt="Friends, landscape" loading="lazy">
+  <img src="img/weather-wide.png" alt="Weather, landscape" loading="lazy">
+  <img src="img/rarest-wide.png" alt="Rarest achievement, landscape" loading="lazy">
+</div>
+
+<h2>Set up in 3 steps</h2>
+<div class="steps">
+  <div class="step"><b>Install on your gaming PC</b><p>Run the installer and choose <i>Run PyroDisplay for this PC</i>.</p></div>
+  <div class="step"><b>Add a Steam key</b><p>Paste a free <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener">Steam API key</a> in Settings and press Save and test.</p></div>
+  <div class="step"><b>Show it anywhere</b><p>Install the app on another PC or phone. It finds your PC on the Wi-Fi by itself.</p></div>
+</div>
+
+<h2>Pick your device</h2>
+<div class="devs">
+  <div class="dev"><b>Windows PC</b><p>Installer with a tray icon. No Python needed.</p><a class="btn alt" data-k="windows" href="https://github.com/pyrosplat/PyroDisplay/releases/latest">Download .exe</a></div>
+  <div class="dev"><b>Linux, SteamOS, Bazzite</b><p>AppImage (make it executable) or .deb.</p><a class="btn alt" data-k="linux" href="https://github.com/pyrosplat/PyroDisplay/releases/latest">Download AppImage</a></div>
+  <div class="dev"><b>Android</b><p>Full-screen app for a phone or tablet.</p><a class="btn alt" data-k="android" href="https://github.com/pyrosplat/PyroDisplay/releases/latest">Download .apk</a></div>
+  <div class="dev"><b>Raspberry Pi panel</b><p>A kiosk for a 480x1920 screen. On the Pi:</p><pre>sudo ./pi/install.sh http://PC-IP:8765</pre></div>
+  <div class="dev"><b>iPhone, Mac or any browser</b><p>No app needed. Open your PC's display address, then Add to Home Screen.</p></div>
+</div>
+
+<h2>Questions</h2>
+<details><summary>Windows says "unknown publisher"</summary><p>The installer is not code-signed yet. Choose <b>More info</b>, then <b>Run anyway</b>.</p></details>
+<details><summary>Do I need a Raspberry Pi?</summary><p>No. Any PC, tablet or phone can show the display. The Pi is for a small dedicated panel next to your setup.</p></details>
+<details><summary>Why is there no achievement or friends data?</summary><p>It needs a Steam API key, and your Steam profile (game details) must be public. The Settings page shows what is missing.</p></details>
+<details><summary>Does it work with non-Steam games?</summary><p>Add them to Steam first. Art for them can come from a free SteamGridDB key.</p></details>
+<details><summary>Can I try it without Steam?</summary><p>Yes: <code>python3 server/pyrodisplay.py --demo</code></p></details>
+
+<footer>
+  <a href="https://github.com/pyrosplat/PyroDisplay">Source</a> · <a href="https://github.com/pyrosplat/PyroDisplay/releases">All releases</a> · <a href="https://ko-fi.com/pyrocac">Support on Ko-fi</a>
+  <p style="margin-top:8px">Created by PyroSplat. Free for personal use (CC BY-NC-SA 4.0).</p>
+</footer>
+</main>
+<div id="zoom"><img alt=""></div>
 <script>
-var LATEST="https://github.com/pyrosplat/PyroDisplay/releases/latest";
-function device(){
-  var ua=navigator.userAgent||"";
-  if(/Android/i.test(ua)) return "android";
-  if(/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)) return "ios";
-  if(/Windows/i.test(ua)) return "windows";
-  if(/Linux|X11|CrOS/i.test(ua)) return "linux";
-  if(/Mac/i.test(ua)) return "mac";
-  return "other";
-}
-var names={android:"Android",ios:"iPhone or iPad",windows:"Windows",linux:"Linux",mac:"a Mac",other:"your device"};
-var d=device(), what=document.getElementById("what"), btn=document.getElementById("btn"), note=document.getElementById("note");
-what.textContent="It looks like you are on "+names[d]+".";
-if(d==="ios"||d==="mac"){ btn.style.display="none"; note.textContent=d==="ios"?"There is no iOS app yet. Open your PC's display address in Safari, tap Share, then Add to Home Screen.":"There is no Mac app yet. Open your PC's display address in a browser."; }
-var want={android:/\.apk$/i,windows:/-setup\.exe$|\.exe$/i,linux:/\.AppImage$/i}[d];
-if(want){
-  btn.textContent="Download for "+names[d];
-  fetch("https://api.github.com/repos/pyrosplat/PyroDisplay/releases/latest").then(function(r){return r.json();}).then(function(rel){
-    var a=(rel.assets||[]).filter(function(x){return want.test(x.name);})[0];
-    if(a){ btn.href=a.browser_download_url; note.textContent=(rel.tag_name||"")+" - "+a.name+(d==="windows"?". Windows may warn about an unknown publisher: choose More info, then Run anyway.":""); }
-    else note.textContent="This release has no file for your device yet. The button opens the release page.";
-  }).catch(function(){ note.textContent="Could not look up the latest file, so the button opens the release page."; });
-}
-</script></main></body></html>
+document.addEventListener("click",function(e){
+  var z=document.getElementById("zoom");
+  if(e.target.matches(".gal img,.wide img,.hero")){ z.firstChild.src=e.target.src; z.classList.add("on"); }
+  else if(z.classList.contains("on")) z.classList.remove("on");
+});
+var d=(function(){var u=navigator.userAgent||"";
+  if(/Android/i.test(u))return"android"; if(/iPhone|iPad|iPod/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1))return"ios";
+  if(/Windows/i.test(u))return"windows"; if(/Linux|X11|CrOS/i.test(u))return"linux"; if(/Mac/i.test(u))return"mac"; return"other";})();
+var names={android:"Android",ios:"iPhone or iPad",windows:"Windows",linux:"Linux",mac:"a Mac"};
+var want={android:/\.apk$/i,windows:/\.exe$/i,linux:/\.AppImage$/i};
+var btn=document.getElementById("btn"), note=document.getElementById("note");
+if(d==="ios"||d==="mac"){ btn.style.display="none"; note.textContent="No "+(d==="ios"?"iOS":"Mac")+" app yet. Open your PC's display address in a browser and add it to the Home Screen."; }
+else if(names[d]){ btn.textContent="Download for "+names[d]; }
+fetch("https://api.github.com/repos/pyrosplat/PyroDisplay/releases/latest").then(function(r){return r.json();}).then(function(rel){
+  var assets=rel.assets||[];
+  Array.prototype.forEach.call(document.querySelectorAll("[data-k]"),function(a){
+    var f=assets.filter(function(x){return want[a.dataset.k].test(x.name);})[0]; if(f) a.href=f.browser_download_url;
+  });
+  var m=want[d], f=m&&assets.filter(function(x){return m.test(x.name);})[0];
+  if(f){ btn.href=f.browser_download_url; note.textContent=(rel.tag_name||"")+" - "+f.name; }
+}).catch(function(){});
+</script></body></html>
