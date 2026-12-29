@@ -11,6 +11,9 @@ import tempfile
 import threading
 import time
 import unittest
+
+POSIX = os.name == "posix"
+LINUX = sys.platform.startswith("linux")
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,6 +60,7 @@ class VdfTests(unittest.TestCase):
             pd.parse_binary_vdf(b"\x7fkey\x00")
 
 
+@unittest.skipUnless(LINUX, "reads a Linux /proc tree")
 class DetectionTests(unittest.TestCase):
     def setUp(self):
         self.proc = Path(tempfile.mkdtemp(dir=_TMP))
@@ -130,7 +134,8 @@ class ConfigTests(unittest.TestCase):
         raw = json.loads(self.path.read_text())
         self.assertEqual(raw["steam_api_key"], "SECRET")
         self.assertEqual(raw["orientation"], "landscape")
-        self.assertEqual(oct(self.path.stat().st_mode & 0o777), "0o600")
+        if POSIX:
+            self.assertEqual(oct(self.path.stat().st_mode & 0o777), "0o600")
 
     def test_bool_is_not_accepted_for_int_setting(self):
         self.assertEqual(self.cfg.update_ui({"landscape_rotation": True}), {})
@@ -241,6 +246,7 @@ class UpdaterTests(unittest.TestCase):
             updater._get = original
         self.assertEqual(updater.read_version(app), "1.0.0")
 
+    @unittest.skipUnless(POSIX, "needs bash")
     def test_launcher_rolls_back_after_three_failed_starts(self):
         base = Path(tempfile.mkdtemp(dir=_TMP))
         app, prev = base / "app", base / "app.prev"
@@ -322,6 +328,7 @@ class SteamLocalTests(unittest.TestCase):
         self.assertEqual(found.name, "library_600x900.jpg")
 
 
+@unittest.skipUnless(LINUX, "reads a Linux /proc tree")
 class RealPathIntegrationTests(unittest.TestCase):
     """Non-demo mode: detection -> state, using local files only."""
 

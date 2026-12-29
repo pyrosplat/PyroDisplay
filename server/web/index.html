@@ -177,7 +177,14 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
 .landscape .c-main{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
 .landscape .c-more{margin-top:140px;width:42%;flex:none}
 .landscape.narrow .c-more{margin-top:20px;width:100%}
-.landscape .c-name{font-size:44px}
+.landscape .c-name{font-size:40px}
+.landscape .c-main{flex:0 1 50%;max-width:50%}
+.landscape .c-wrap{justify-content:space-between}
+.landscape #i-count .x-label{margin-bottom:6px}
+.landscape #i-rarest{padding-top:118px}
+.r-lab{display:none}
+.landscape .r-lab{display:block;padding-left:0;margin-bottom:8px}
+.landscape #i-rarest>.x-label{display:none}
 .landscape .c-num{font-size:190px}
 .landscape .c-num.word{font-size:84px;padding:30px 0}
 .landscape .c-row{font-size:23px}
@@ -751,12 +758,12 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
       <div class="w-main"><div class="w-now"><div class="w-top"><div class="w-ico" id="w-ico"></div><div class="w-temp" id="w-temp"></div></div>
         <div class="w-cond" id="w-cond"></div><div class="w-hl" id="w-hl"></div><div class="w-meta" id="w-meta"></div></div>
         <div class="w-days" id="w-days"></div></div></div>
-    <div class="i-scene" id="i-count"><div class="x-label">Countdown</div>
-      <div class="c-wrap"><div class="c-main"><div class="c-name" id="c-name"></div><div class="c-num" id="c-num"></div><div class="c-unit" id="c-unit"></div></div>
+    <div class="i-scene" id="i-count">
+      <div class="c-wrap"><div class="c-main"><div class="x-label">Countdown</div><div class="c-name" id="c-name"></div><div class="c-num" id="c-num"></div><div class="c-unit" id="c-unit"></div></div>
         <div class="c-more" id="c-more"></div></div></div>
     <div class="i-scene" id="i-rarest"><div class="x-label">Rarest achievement</div>
       <div class="r-wrap"><div class="r-icon"><img id="r-icon" alt=""></div>
-        <div class="r-txt"><div class="r-name" id="r-name"></div><div class="r-desc" id="r-desc"></div><div class="r-pct" id="r-pct"></div><div class="r-game" id="r-game"></div></div></div></div>
+        <div class="r-txt"><div class="x-label r-lab">Rarest achievement</div><div class="r-name" id="r-name"></div><div class="r-desc" id="r-desc"></div><div class="r-pct" id="r-pct"></div><div class="r-game" id="r-game"></div></div></div></div>
     <div class="i-scene" id="i-qr"><div class="q-wrap"><div class="q-card"><img id="q-img" alt=""></div>
         <div class="q-txt"><div class="q-title">SCAN FOR SETTINGS</div><div class="q-addr" id="q-addr"></div></div></div></div>
     <div class="i-scene" id="i-friends"><div class="f-head" id="f-head"></div><div class="f-list" id="f-list"></div></div>

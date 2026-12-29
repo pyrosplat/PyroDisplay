@@ -333,19 +333,20 @@ class Config:
             st = self.path.stat()
         except FileNotFoundError:
             return False
-        if st.st_mtime == self.mtime:
+        stamp = (st.st_mtime_ns, st.st_size)     # Windows timestamps are coarse, so size counts too
+        if stamp == self.mtime:
             return False
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
         except (ValueError, OSError) as exc:
             log.warning("could not read %s: %s", self.path, exc)
-            self.mtime = st.st_mtime
+            self.mtime = stamp
             return False
         merged = dict(DEFAULTS)
         merged.update({k: v for k, v in raw.items() if k in DEFAULTS})
         with self.lock:
             self.data = merged
-            self.mtime = st.st_mtime
+            self.mtime = stamp
         return True
 
     def get(self, key):
@@ -398,6 +399,7 @@ class Config:
         tmp.write_text(json.dumps(raw, indent=2) + "\n", encoding="utf-8")
         os.chmod(tmp, 0o600)
         os.replace(tmp, self.path)
+        self.mtime = 0.0                  # always re-read what was just written
         self.load()
         return accepted
 
