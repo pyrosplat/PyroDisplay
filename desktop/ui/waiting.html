@@ -1,0 +1,22 @@
+<!doctype html><html><head><meta charset="utf-8"><title>PyroDisplay</title>
+<style>
+html,body{height:100%;margin:0;background:#0b0e14;color:#e8eef8;font:16px system-ui,"Segoe UI",sans-serif}
+body{display:grid;place-items:center;text-align:center;padding:20px;box-sizing:border-box}
+.dot{width:46px;height:46px;border:4px solid #232c3b;border-top-color:#38bdf8;border-radius:50%;animation:s 1s linear infinite;margin:0 auto 18px}
+@keyframes s{to{transform:rotate(360deg)}}
+p{color:#98a2b5;margin:6px 0;max-width:340px}#help{display:none}code{color:#e8eef8}
+</style></head><body><div>
+<div class="dot"></div><b id="t">Starting PyroDisplay...</b>
+<p id="u"></p>
+<p id="help">Still waiting. Check that <i>Run PyroDisplay for this PC</i> is ticked in the app window and that Python 3 is installed. Errors are written to <code>pyrodisplay.log</code> and <code>desktop.log</code> in the data folder.</p>
+</div><script>
+var to=window.__PD_TARGET||"", t0=Date.now();
+document.getElementById("u").textContent=to;
+function tick(){
+  fetch(to.replace(/\/$/,"")+"/health",{mode:"no-cors",cache:"no-store"}).then(function(){location.replace(to);}).catch(function(){
+    if(Date.now()-t0>30000) document.getElementById("help").style.display="block";
+    setTimeout(tick,1500);
+  });
+}
+if(to) tick();
+</script></body></html>

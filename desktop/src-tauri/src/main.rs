@@ -208,7 +208,10 @@ fn start_server_if_needed(app: &AppHandle) {
     }
     match spawn_server(app) {
         Ok(child) => *guard = Some(child),
-        Err(e) => eprintln!("pyrodisplay: {}", e),
+        Err(e) => {
+            eprintln!("pyrodisplay: {}", e);
+            log_line(&format!("could not start the server: {}", e));
+        }
     }
 }
 
@@ -301,6 +304,36 @@ fn show_window(app: &AppHandle, label: &str) -> bool {
     }
 }
 
+/// Appends a line to desktop.log in the data folder (the launcher's own errors, which would otherwise be invisible).
+fn log_line(msg: &str) {
+    use std::io::Write as _;
+    let dir = data_dir();
+    let _ = fs::create_dir_all(&dir);
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(dir.join("desktop.log")) {
+        let _ = writeln!(f, "{}", msg);
+    }
+}
+
+fn is_local(url: &str) -> bool {
+    url.contains("//127.0.0.1") || url.contains("//localhost")
+}
+
+/// A window for a page on this computer. While the local server is still starting (or not running) it shows a
+/// "starting" page that keeps checking and then loads the real page, instead of a browser error.
+fn build_page(app: &AppHandle, label: &str, title: &str, url: &str, size: (f64, f64), fullscreen: bool) {
+    let Ok(parsed) = url.parse::<Url>() else { return };
+    let port = app.state::<AppState>().settings.lock().unwrap().port;
+    let local_down = is_local(url) && !http_health_ok("127.0.0.1", port);
+    let b = if local_down {
+        let target = serde_json::to_string(url).unwrap_or_else(|_| "\"\"".into());
+        WebviewWindowBuilder::new(app, label, WebviewUrl::App("waiting.html".into()))
+            .initialization_script(&format!("window.__PD_TARGET={};", target))
+    } else {
+        WebviewWindowBuilder::new(app, label, WebviewUrl::External(parsed))
+    };
+    let _ = b.title(title).inner_size(size.0, size.1).fullscreen(fullscreen).build();
+}
+
 fn open_display(app: &AppHandle) {
     if show_window(app, "display") {
         return;
@@ -310,12 +343,7 @@ fn open_display(app: &AppHandle) {
         let s = state.settings.lock().unwrap();
         (current_url(&s), s.fullscreen)
     };
-    let Ok(parsed) = url.parse::<Url>() else { return };
-    let _ = WebviewWindowBuilder::new(app, "display", WebviewUrl::External(parsed))
-        .title("PyroDisplay")
-        .inner_size(480.0, 960.0)
-        .fullscreen(fullscreen)
-        .build();
+    build_page(app, "display", "PyroDisplay", &url, (480.0, 960.0), fullscreen);
 }
 
 fn open_settings(app: &AppHandle) {
@@ -323,11 +351,7 @@ fn open_settings(app: &AppHandle) {
         return;
     }
     let url = format!("{}/settings", current_url(&app.state::<AppState>().settings.lock().unwrap()));
-    let Ok(parsed) = url.parse::<Url>() else { return };
-    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::External(parsed))
-        .title("PyroDisplay settings")
-        .inner_size(1000.0, 800.0)
-        .build();
+    build_page(app, "settings", "PyroDisplay settings", &url, (1000.0, 800.0), false);
 }
 
 fn open_manage(app: &AppHandle) {

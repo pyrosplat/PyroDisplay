@@ -69,6 +69,12 @@ function paint(){
     if(comps.length<2){say("Keep at least one computer",true);return;}
     comps.splice(+e.dataset.d,1); if(cur>=comps.length) cur=0; paint();};});
 }
+function refreshSrv(){
+  T.invoke("get_state").then(function(v){
+    $("srv").textContent=v.server_running?"The server is running on this computer.":"The server is not running on this computer.";
+    var img=$("devimg"); if(v.server_running&&!img.src){ img.onload=function(){img.style.display="block";}; img.src=comps[cur].url.replace(/\/$/,"")+"/qr.svg?p=download"; }
+  }).catch(function(){});
+}
 function load(){
   T.invoke("get_state").then(function(v){
     st=v; comps=v.settings.computers.slice(); cur=v.settings.current;
@@ -110,6 +116,7 @@ $("w_go").onclick=function(){
   }
   T.invoke("save_all",{computers:list,current:0,host:host,openOnStart:show,autostart:auto}).then(function(){
     m.textContent="Done"; if(show) T.invoke("open_display_cmd"); load();
+    [3000,7000,15000].forEach(function(ms){ setTimeout(refreshSrv,ms); });
   }).catch(function(e){ m.textContent=String(e); m.className="msg err"; });
 };
 $("add").onclick=function(){ if(comps.length>=20){say("That is plenty",true);return;} comps.push({name:"New computer",url:""}); paint(); };
