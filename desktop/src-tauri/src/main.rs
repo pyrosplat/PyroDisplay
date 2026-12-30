@@ -179,9 +179,23 @@ fn ensure_runtime(app: &AppHandle) -> Result<(PathBuf, String), String> {
 
 fn spawn_server(app: &AppHandle) -> Result<Child, String> {
     let (base, python) = ensure_runtime(app)?;
+    log_line(&format!("starting the server with {} in {}", python, base.display()));
     let mut cmd = Command::new(&python);
-    cmd.arg(base.join("supervisor.py")).arg("--base").arg(&base).arg("--python").arg(&python)
-        .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.arg(base.join("supervisor.py")).arg("--base").arg(&base).arg("--python").arg(&python).stdin(Stdio::null());
+    // Anything Python writes before its own log starts (a crash, a missing module) goes to desktop.log.
+    match fs::OpenOptions::new().create(true).append(true).open(base.join("desktop.log")) {
+        Ok(f) => {
+            let f2 = f.try_clone().ok();
+            cmd.stdout(Stdio::from(f));
+            match f2 { Some(f2) => cmd.stderr(Stdio::from(f2)), None => cmd.stderr(Stdio::null()) };
+        }
+        Err(_) => { cmd.stdout(Stdio::null()).stderr(Stdio::null()); }
+    }
+    // An AppImage sets library and Python paths for its own bundled files. The system python3 must not inherit
+    // them or it can fail to start (wrong libssl/libz, wrong stdlib).
+    for var in ["LD_LIBRARY_PATH", "LD_PRELOAD", "PYTHONHOME", "PYTHONPATH", "PYTHONDONTWRITEBYTECODE"] {
+        cmd.env_remove(var);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
