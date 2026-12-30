@@ -1555,6 +1555,14 @@ class Version2LiveTests(unittest.TestCase):
         self.assertEqual((res["ok"], res["name"], res["public"]), (True, "Chris", True))
         self.assertFalse(bad["ok"])
 
+    def test_setup_saves_the_steamgriddb_key(self):
+        key = "0123456789abcdef0123456789abcdef"
+        info = json.loads(self.req("POST", "/api/setup", json.dumps({"steamgriddb_key": key}).encode())[1])
+        self.assertEqual(info["saved"], ["steamgriddb_key"])
+        self.assertTrue(json.loads(self.req("GET", "/api/status")[1])["steamgriddb_key_set"])
+        self.assertNotIn(key, self.req("GET", "/api/status")[1].decode())
+        self.app.cfg.update_setup({"steamgriddb_key": ""})
+
     def test_download_qr(self):
         status, body, ctype, _ = self.req("GET", "/qr.svg?p=download")
         self.assertEqual((status, ctype), (200, "image/svg+xml"))

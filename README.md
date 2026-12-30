@@ -45,6 +45,7 @@ A live marquee for your Steam games. Shows what you are playing, achievements, f
 - 8 themes, animated backgrounds, 5 startup animations (or your own video), custom fonts
 - Night mode, pixel shift, session recap, settings backup
 - Tap the display to jump to the next idle screen
+- On Linux with **Start at login** on, the app also installs a background service, so the server runs from boot, even in Steam Game Mode
 
 <details><summary>Install with scripts instead</summary>
 
@@ -71,6 +72,7 @@ Open port 8765 on the PC. Windows temps need MSI Afterburner running.
 
 <details><summary>Troubleshooting</summary>
 
+- **Other devices cannot connect (Linux PC):** open the port once: `sudo firewall-cmd --permanent --add-port=8765/tcp --add-port=8766/udp && sudo firewall-cmd --reload`
 - **Pi black screen:** `journalctl -u pyrodisplay-kiosk -b`, then check `http://PC-IP:8765/health`
 - **No achievements:** the Status box in Settings shows what is missing
 - **Logs:** `journalctl --user -u pyrodisplay -f` (Windows: `%LOCALAPPDATA%\PyroDisplay\pyrodisplay.log`)

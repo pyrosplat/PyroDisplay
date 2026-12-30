@@ -400,6 +400,9 @@ class Config:
         """The Steam API key and SteamID64, entered in the setup card. Never echoed back to the page."""
         accepted = {}
         key, sid = changes.get("steam_api_key"), changes.get("steam_id")
+        grid = changes.get("steamgriddb_key")
+        if isinstance(grid, str) and (grid.strip() == "" or API_KEY_RE.match(grid.strip())):
+            accepted["steamgriddb_key"] = grid.strip().lower()
         if isinstance(key, str) and (key.strip() == "" or API_KEY_RE.match(key.strip())):
             accepted["steam_api_key"] = key.strip().upper()
         if isinstance(sid, str) and (sid.strip() == "" or STEAMID64_RE.match(sid.strip())):
@@ -1240,9 +1243,15 @@ class PyroDisplay:
                          appid=appid, l="english")
         stats = (data or {}).get("playerstats") or {}
         if not stats.get("success"):
-            self.status["api_error"] = stats.get("error") or "no achievement data"
+            err = str(stats.get("error") or "").strip()
+            if any(w in err.lower() for w in ("profile", "private", "not public", "forbidden", "key")):
+                self.status["api_error"] = err                     # something the user can fix
+            else:                                                  # e.g. the game simply has no achievements
+                self.status["api_error"] = None
+                self.status["ach_note"] = err or "no achievement data for this game"
             return None
         self.status["api_error"] = None
+        self.status["ach_note"] = None
         schema, pct = self.get_schema(appid), self.get_global_pct(appid)
         achs = stats.get("achievements") or []
         done = sorted((a for a in achs if a.get("achieved")), key=lambda a: a.get("unlocktime", 0), reverse=True)
@@ -2730,6 +2739,7 @@ def make_handler(app):
                 "steamgriddb_key_set": bool((app.cfg.get("steamgriddb_key") or "").strip()),
                 "game": app.game["name"] if app.game else None,
                 "api_error": app.status.get("api_error"),
+                "ach_note": app.status.get("ach_note"),
                 "icon_error": app.status.get("icon_error"),
                 "profile_bg": app.status.get("profile_bg"),
                 "version": app.version,

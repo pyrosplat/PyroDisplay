@@ -177,6 +177,55 @@ fn ensure_runtime(app: &AppHandle) -> Result<(PathBuf, String), String> {
     Ok((base, python))
 }
 
+/// Linux: keep the server running from boot as a systemd user service, so it also runs in Steam Game Mode
+/// (Bazzite / SteamOS), where the desktop-only "start at login" of this app never happens.
+/// Needs the server already copied into the data folder (ensure_runtime does that).
+fn sync_linux_service(app: &AppHandle, want: bool) {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let home = std::env::var("HOME").unwrap_or_default();
+    if home.is_empty() {
+        return;
+    }
+    let dir = PathBuf::from(&home).join(".config").join("systemd").join("user");
+    let unit = dir.join("pyrodisplay.service");
+    let systemctl = |args: &[&str]| {
+        let mut c = Command::new("systemctl");
+        c.arg("--user").args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        for var in ["LD_LIBRARY_PATH", "LD_PRELOAD", "PYTHONHOME", "PYTHONPATH"] {
+            c.env_remove(var);
+        }
+        c.status().map(|s| s.success()).unwrap_or(false)
+    };
+    if !want {
+        if unit.is_file() {
+            systemctl(&["disable", "--now", "pyrodisplay.service"]);
+            let _ = fs::remove_file(&unit);
+            systemctl(&["daemon-reload"]);
+            log_line("removed the pyrodisplay systemd user service");
+        }
+        return;
+    }
+    let Ok((base, _python)) = ensure_runtime(app) else { return };
+    let text = format!(
+        "[Unit]\nDescription=PyroDisplay server\nStartLimitIntervalSec=0\n\n[Service]\nExecStart=/usr/bin/env python3 {sup} --base {base} --python python3\nRestart=on-failure\nRestartSec=3\n\n[Install]\nWantedBy=default.target\n",
+        sup = base.join("supervisor.py").display(),
+        base = base.display()
+    );
+    if fs::read_to_string(&unit).map(|t| t == text).unwrap_or(false) {
+        systemctl(&["enable", "pyrodisplay.service"]); // already in place; make sure it is enabled
+        return;
+    }
+    if fs::create_dir_all(&dir).is_err() || fs::write(&unit, text).is_err() {
+        log_line("could not write the systemd user service file");
+        return;
+    }
+    systemctl(&["daemon-reload"]);
+    let ok = systemctl(&["enable", "pyrodisplay.service"]);
+    log_line(&format!("systemd user service installed (enabled: {})", ok));
+}
+
 fn spawn_server(app: &AppHandle) -> Result<Child, String> {
     let (base, python) = ensure_runtime(app)?;
     log_line(&format!("starting the server with {} in {}", python, base.display()));
@@ -519,7 +568,10 @@ fn save_all(app: AppHandle, state: State<AppState>, computers: Vec<Computer>, cu
     refresh_menu(&app);
     navigate_windows(&app);
     let handle = app.clone();
-    std::thread::spawn(move || start_server_if_needed(&handle));
+    std::thread::spawn(move || {
+        sync_linux_service(&handle, host && autostart);
+        start_server_if_needed(&handle);
+    });
     Ok(())
 }
 

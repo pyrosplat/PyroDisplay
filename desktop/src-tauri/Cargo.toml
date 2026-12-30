@@ -1,6 +1,6 @@
 [package]
 name = "pyrodisplay-desktop"
-version = "2.4.5"
+version = "2.4.8"
 description = "PyroDisplay desktop app"
 edition = "2021"
 

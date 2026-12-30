@@ -117,6 +117,8 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
         <span class="ctl"><input type="text" id="setup_sid" inputmode="numeric" maxlength="17" placeholder="detected automatically"></span></label>
       <label class="row"><span class="lab">Steam API key<div class="hint">Free. <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener" style="color:var(--acc)">Get a key</a>, use any domain name (for example localhost), then paste it here.</div></span>
         <span class="ctl"><input type="password" id="setup_key" maxlength="32" placeholder="32 letters and digits" autocomplete="off"></span></label>
+      <label class="row"><span class="lab">SteamGridDB key (optional)<div class="hint">Only for art of non-Steam games. Free: <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener" style="color:var(--acc)">get a key</a>.</div></span>
+        <span class="ctl"><input type="password" id="setup_grid" maxlength="32" placeholder="32 letters and digits" autocomplete="off"></span></label>
       <div class="btns"><button type="button" id="setup_test">Save and test</button></div>
       <div class="hint" id="setup_msg" style="margin-top:6px"></div>
       <div class="sub3" style="margin-top:14px">Open these settings on your phone</div>
@@ -536,7 +538,7 @@ function pills(s){
     row("Steam API key",s.api_key_set?"set":"not set",s.api_key_set?"ok":"bad")+
     row("SteamGridDB key",s.steamgriddb_key_set?"set":"not set (optional)")+
     row("Current game",s.game||"none")+
-    row("Achievements",s.api_error?s.api_error:"ok",s.api_error?"bad":"ok")+
+    row("Achievements",s.api_error?s.api_error:(s.ach_note||"ok"),s.api_error?"bad":(s.ach_note?"":"ok"))+
     (s.icon_error?row("Achievement icon",s.icon_error,"bad"):"")+
     (cfg.logo_bg==="profile"&&s.profile_bg&&s.profile_bg!=="ok"?row("Profile background",s.profile_bg,"bad"):"")+
     row("Weather",s.weather||(s.weather===null?"off":"-"))+
@@ -576,8 +578,8 @@ function setupPaint(s){
   if(!window.__setupSeen){ window.__setupSeen=1; if(!done) d.open=true; }
 }
 $("setup_test").onclick=function(){
-  var key=$("setup_key").value.trim(), sid=$("setup_sid").value.trim(), body={};
-  if(key) body.steam_api_key=key; if(sid) body.steam_id=sid;
+  var key=$("setup_key").value.trim(), sid=$("setup_sid").value.trim(), grid=$("setup_grid").value.trim(), body={};
+  if(key) body.steam_api_key=key; if(sid) body.steam_id=sid; if(grid) body.steamgriddb_key=grid;
   setupMsg("Checking...");
   function test(){
     fetch("/api/setup/test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
@@ -590,7 +592,9 @@ $("setup_test").onclick=function(){
   fetch("/api/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
     .then(function(r){return r.json()}).then(function(r){
       var wanted=Object.keys(body).filter(function(k){return r.saved.indexOf(k)<0;});
-      if(wanted.length){ setupMsg(wanted.indexOf("steam_api_key")>=0?"That is not a valid API key (32 letters and digits).":"That is not a valid SteamID64 (17 digits starting 7656119).",true); return; }
+      if(wanted.length){ setupMsg(wanted.indexOf("steam_id")>=0&&wanted.length===1?"That is not a valid SteamID64 (17 digits starting 7656119).":"That is not a valid API key (32 letters and digits).",true); return; }
+      $("setup_grid").value="";
+      if(!key&&!sid){ setupMsg("SteamGridDB key saved."); loadStatus(); return; }
       test();
     }).catch(function(){ setupMsg("Could not reach the server",true); });
 };
