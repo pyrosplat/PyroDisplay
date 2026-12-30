@@ -1563,6 +1563,24 @@ class Version2LiveTests(unittest.TestCase):
         self.assertNotIn(key, self.req("GET", "/api/status")[1].decode())
         self.app.cfg.update_setup({"steamgriddb_key": ""})
 
+    def test_demo_games_are_not_kept_in_the_real_history(self):
+        import json as _j
+        with tempfile.TemporaryDirectory() as d:
+            old = pd.STATE_PATH
+            pd.STATE_PATH = Path(d) / "state.json"
+            try:
+                fake = {"kind": "steam", "id": "999996", "name": "Iron Harvest", "ended": 1}
+                real = {"kind": "steam", "id": "1245620", "name": "ELDEN RING", "ended": 2}
+                pd.STATE_PATH.write_text(_j.dumps({"last_game": fake, "recent_games": [fake, real]}))
+                app = pd.PyroDisplay(pd.Config(Path(d) / "c.json"))
+                self.assertEqual([g["name"] for g in app.recent_games], ["ELDEN RING"])
+                self.assertIsNone(app.last_game)
+                demo = pd.PyroDisplay(pd.Config(Path(d) / "c2.json"), demo=True)
+                demo._save_state()
+                self.assertIn("ELDEN RING", pd.STATE_PATH.read_text())      # untouched by the demo
+            finally:
+                pd.STATE_PATH = old
+
     def test_download_qr(self):
         status, body, ctype, _ = self.req("GET", "/qr.svg?p=download")
         self.assertEqual((status, ctype), (200, "image/svg+xml"))

@@ -47,15 +47,19 @@ install -d "$CURSOR_DIR/cursors"
 printf '[Icon Theme]\nName=pyroblank\n' > "$CURSOR_DIR/index.theme"
 python3 - "$CURSOR_DIR/cursors/left_ptr" <<'PY'
 import struct, sys
-# Xcursor file with one fully transparent 1x1 image
-image = struct.pack("<IIIIIIIII", 36, 0xfffd0002, 1, 1, 1, 1, 0, 0, 0) + struct.pack("<I", 0)
+# Xcursor file with one fully transparent 24x24 image (a 1x1 image is rejected by some newer compositors)
+W = H = 24
+image = struct.pack("<IIIIIIIII", 36, 0xfffd0002, W, 1, W, H, 0, 0, 0) + b"\x00" * (W * H * 4)
 header = b"Xcur" + struct.pack("<III", 16, 0x10000, 1)
-toc = struct.pack("<III", 0xfffd0002, 1, 16 + 12)
+toc = struct.pack("<III", 0xfffd0002, W, 16 + 12)
 open(sys.argv[1], "wb").write(header + toc + image)
 PY
 for n in default arrow top_left_arrow pointer hand hand1 hand2 text xterm watch wait progress crosshair grab grabbing move fleur; do
     ln -sf left_ptr "$CURSOR_DIR/cursors/$n"
 done
+# Also make it the default cursor theme for programs that ignore XCURSOR_THEME
+install -d /usr/share/icons/default
+printf '[Icon Theme]\nName=Default\nInherits=pyroblank\n' > /usr/share/icons/default/index.theme
 ok "Invisible pointer theme installed"
 
 cat > /etc/systemd/system/pyrodisplay-kiosk.service <<EOF
@@ -78,7 +82,7 @@ UtmpIdentifier=tty1
 UtmpMode=user
 Environment=WLR_LIBINPUT_NO_DEVICES=1
 Environment=XCURSOR_THEME=pyroblank
-Environment=XCURSOR_SIZE=1
+Environment=XCURSOR_SIZE=24
 ExecStart=$CAGE -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --disable-features=Translate,TranslateUI --ozone-platform=wayland --user-data-dir=/tmp/pyrodisplay-chromium --overscroll-history-navigation=0 --disable-pinch --password-store=basic file:///opt/pyrodisplay/loader.html
 Restart=always
 RestartSec=3

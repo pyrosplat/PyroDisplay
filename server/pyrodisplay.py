@@ -1107,6 +1107,11 @@ class PyroDisplay:
                 self.recent_games = [g for g in rec if isinstance(g, dict) and g.get("id") and g.get("name")][:RECENT_MAX]
         except (OSError, ValueError):
             pass
+        if not self.demo:                                   # drop fake games a demo run may have left behind
+            is_demo = lambda g: isinstance(g, dict) and str(g.get("id", "")).startswith("99999")
+            if is_demo(self.last_game):
+                self.last_game = None
+            self.recent_games = [g for g in self.recent_games if not is_demo(g)]
         if self.demo and not self.last_game:
             self.last_game = {"kind": "steam", "id": "999998", "name": "Hollow Garden",
                               "ended": int((time.time() - 5400) * 1000),
@@ -1121,6 +1126,8 @@ class PyroDisplay:
             self.recent_games = [self.last_game]
 
     def _save_state(self):
+        if self.demo:                                       # a demo run must never overwrite the real history
+            return
         try:
             DATA_DIR.mkdir(parents=True, exist_ok=True)
             STATE_PATH.write_text(json.dumps({"last_game": self.last_game, "recent_games": self.recent_games}))
