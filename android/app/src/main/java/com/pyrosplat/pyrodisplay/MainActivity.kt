@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Typeface
+import android.view.Gravity
 import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.Build
@@ -27,7 +30,13 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,6 +58,12 @@ data class Computer(val name: String, val host: String, val port: Int) {
  */
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var overlay: LinearLayout
+    private lateinit var statusTitle: TextView
+    private lateinit var statusDetail: TextView
+    private lateinit var spinner: ProgressBar
+    private lateinit var statusButtons: LinearLayout
+    private var loadFailed = false
     private lateinit var prefs: SharedPreferences
     private val computers = mutableListOf<Computer>()
     private var current = 0
@@ -67,11 +82,16 @@ class MainActivity : Activity() {
 
         web = WebView(this)
         web.setBackgroundColor(0xFF000000.toInt())
-        setContentView(web)
+        val root = FrameLayout(this)
+        root.setBackgroundColor(Color.BLACK)
+        root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        buildOverlay()
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
         setupWebView()
+        showStatus("PyroDisplay", "Starting...", spin = true)
 
         if (computers.isEmpty()) {
-            Toast.makeText(this, "Long-press the screen for the menu", Toast.LENGTH_LONG).show()
             findAndPick(first = true)
         } else {
             openCurrent()
@@ -108,10 +128,16 @@ class MainActivity : Activity() {
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 cancelRetry()
+                loadFailed = false
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                // Keep the status screen up until the display page has really loaded (an error page does not count).
+                if (!loadFailed) hideStatus()
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) showOffline()
+                if (request.isForMainFrame) { loadFailed = true; showOffline() }
             }
         }
 
@@ -177,6 +203,7 @@ class MainActivity : Activity() {
     private fun openCurrent() {
         val c = computers.getOrNull(current) ?: return
         cancelRetry()
+        showStatus("Connecting to " + c.name, c.base, spin = true)
         web.loadUrl(c.base + "/?kiosk=1")
     }
 
@@ -189,15 +216,98 @@ class MainActivity : Activity() {
     private fun showOffline() {
         val c = computers.getOrNull(current)
         val name = c?.name ?: "your computer"
-        val html = "<html><body style='margin:0;background:#000;color:#9aa6b8;font-family:sans-serif;display:flex;" +
-            "align-items:center;justify-content:center;height:100vh;text-align:center'><div>" +
-            "<div style='font-size:28px;color:#e6ebf2'>Waiting for $name</div>" +
-            "<div style='margin-top:12px;font-size:16px'>${c?.base ?: ""}</div>" +
-            "<div style='margin-top:18px;font-size:14px'>Trying again every few seconds.<br>Long-press for the menu.</div></div></body></html>"
-        web.loadDataWithBaseURL(null, html, "text/html", "utf-8", null)
+        showStatus("Waiting for $name", (c?.base ?: "") + "\nTrying again every few seconds.", spin = true, buttons = true)
         cancelRetry()
-        retry = Runnable { openCurrent() }
+        retry = Runnable {
+            val cur = computers.getOrNull(current)
+            if (cur != null) web.loadUrl(cur.base + "/?kiosk=1")   // quietly: the status screen stays as it is
+        }
         handler.postDelayed(retry!!, 5000)
+    }
+
+    // ------------------------------------------------------------------ status screen (logo and what the app is doing)
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun buildOverlay() {
+        overlay = LinearLayout(this)
+        overlay.orientation = LinearLayout.VERTICAL
+        overlay.gravity = Gravity.CENTER
+        overlay.setBackgroundColor(Color.BLACK)
+        overlay.setPadding(dp(28), dp(28), dp(28), dp(28))
+        overlay.isClickable = true
+        overlay.setOnLongClickListener { showMenu(); true }
+
+        val logo = ImageView(this)
+        logo.setImageResource(R.mipmap.ic_launcher)
+        overlay.addView(logo, LinearLayout.LayoutParams(dp(96), dp(96)))
+
+        val name = TextView(this)
+        name.text = "PyroDisplay"
+        name.setTextColor(0xFFF1F4F9.toInt())
+        name.textSize = 26f
+        name.typeface = Typeface.DEFAULT_BOLD
+        name.gravity = Gravity.CENTER
+        name.setPadding(0, dp(14), 0, dp(26))
+        overlay.addView(name)
+
+        spinner = ProgressBar(this)
+        spinner.isIndeterminate = true
+        if (Build.VERSION.SDK_INT >= 21) spinner.indeterminateTintList = android.content.res.ColorStateList.valueOf(0xFF38BDF8.toInt())
+        overlay.addView(spinner, LinearLayout.LayoutParams(dp(40), dp(40)))
+
+        statusTitle = TextView(this)
+        statusTitle.setTextColor(0xFFE6EBF2.toInt())
+        statusTitle.textSize = 20f
+        statusTitle.gravity = Gravity.CENTER
+        statusTitle.setPadding(0, dp(18), 0, dp(6))
+        overlay.addView(statusTitle)
+
+        statusDetail = TextView(this)
+        statusDetail.setTextColor(0xFF9AA6B8.toInt())
+        statusDetail.textSize = 15f
+        statusDetail.gravity = Gravity.CENTER
+        overlay.addView(statusDetail)
+
+        statusButtons = LinearLayout(this)
+        statusButtons.orientation = LinearLayout.VERTICAL
+        statusButtons.gravity = Gravity.CENTER
+        statusButtons.setPadding(0, dp(22), 0, 0)
+        statusButtons.addView(statusButton("Search this network again") { findAndPick(first = computers.isEmpty()) })
+        statusButtons.addView(statusButton("Type an address") { askAddress() })
+        overlay.addView(statusButtons)
+
+        val hint = TextView(this)
+        hint.text = "Long-press for the menu"
+        hint.setTextColor(0xFF5E6B7E.toInt())
+        hint.textSize = 13f
+        hint.gravity = Gravity.CENTER
+        hint.setPadding(0, dp(26), 0, 0)
+        overlay.addView(hint)
+    }
+
+    private fun statusButton(label: String, action: () -> Unit): Button {
+        val b = Button(this)
+        b.text = label
+        b.isAllCaps = false
+        b.setTextColor(0xFFE6EBF2.toInt())
+        b.setBackgroundColor(0xFF1D2736.toInt())
+        val lp = LinearLayout.LayoutParams(dp(260), LinearLayout.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(8)
+        b.layoutParams = lp
+        b.setOnClickListener { action() }
+        return b
+    }
+
+    private fun showStatus(title: String, detail: String, spin: Boolean = true, buttons: Boolean = false) {
+        statusTitle.text = title
+        statusDetail.text = detail
+        spinner.visibility = if (spin) View.VISIBLE else View.INVISIBLE
+        statusButtons.visibility = if (buttons) View.VISIBLE else View.GONE
+        overlay.visibility = View.VISIBLE
+    }
+
+    private fun hideStatus() {
+        overlay.visibility = View.GONE
     }
 
     private fun cancelRetry() {
@@ -292,22 +402,28 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ finding computers
     /** Broadcasts the same question the desktop app asks (UDP 8766) and offers whatever answers. */
     private fun findAndPick(first: Boolean) {
-        val progress = AlertDialog.Builder(this).setTitle("Looking for PyroDisplay")
-            .setMessage("Searching this network...").setCancelable(false).show()
+        cancelRetry()
+        showStatus("Looking for PyroDisplay", "Searching this network...", spin = true)
         thread {
             val found = discover()
             runOnUiThread {
-                progress.dismiss()
                 if (found.isEmpty()) {
-                    AlertDialog.Builder(this).setTitle("No computers found")
-                        .setMessage("Make sure PyroDisplay is running on your computer and this device is on the same Wi-Fi. You can also type the address.")
-                        .setPositiveButton("Type an address") { _, _ -> askAddress() }
-                        .setNegativeButton(if (first) "Try again" else "Cancel") { _, _ -> if (first) findAndPick(true) }
-                        .setCancelable(!first).show()
+                    if (first || computers.isEmpty()) {
+                        showStatus("No computers found",
+                            "Make sure PyroDisplay is running on your computer and that this device is on the same Wi-Fi.",
+                            spin = false, buttons = true)
+                    } else {
+                        hideStatus()
+                        AlertDialog.Builder(this).setTitle("No computers found")
+                            .setMessage("Make sure PyroDisplay is running on your computer and this device is on the same Wi-Fi. You can also type the address.")
+                            .setPositiveButton("Type an address") { _, _ -> askAddress() }
+                            .setNegativeButton("Cancel", null).show()
+                    }
                 } else if (found.size == 1) {
                     addComputer(found[0]); current = computers.indexOfFirst { it.host == found[0].host && it.port == found[0].port }
                     saveComputers(); openCurrent()
                 } else {
+                    showStatus("Found " + found.size + " computers", "Pick the one you want to show.", spin = false)
                     val names = found.map { it.name + "  (" + it.host + ")" }.toTypedArray()
                     AlertDialog.Builder(this).setTitle("Pick a computer")
                         .setItems(names) { _, which ->
@@ -315,7 +431,11 @@ class MainActivity : Activity() {
                             val pick = found[which]
                             current = computers.indexOfFirst { it.host == pick.host && it.port == pick.port }
                             saveComputers(); openCurrent()
-                        }.setCancelable(!first).show()
+                        }.setCancelable(!first)
+                        .setOnCancelListener {
+                            if (computers.isNotEmpty()) hideStatus()
+                            else showStatus("No computer chosen", "Search again, or type an address.", spin = false, buttons = true)
+                        }.show()
                 }
             }
         }

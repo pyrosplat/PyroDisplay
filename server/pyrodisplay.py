@@ -29,15 +29,16 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+APP_DIR = Path(__file__).resolve().parent
+if str(APP_DIR) not in sys.path:
+    sys.path.insert(0, str(APP_DIR))       # embedded Python builds do not add the script folder by themselves
+
 import discovery
 import qrcodegen
 import updater
 
 log = logging.getLogger("pyrodisplay")
 
-APP_DIR = Path(__file__).resolve().parent
-if str(APP_DIR) not in sys.path:
-    sys.path.insert(0, str(APP_DIR))       # embedded Python builds do not add the script folder by themselves
 WEB_DIR = APP_DIR / "web"
 IS_WIN = sys.platform == "win32"
 if IS_WIN:

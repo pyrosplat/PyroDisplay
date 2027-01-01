@@ -470,7 +470,6 @@ fn open_manage(app: &AppHandle) {
         return;
     }
     let _ = WebviewWindowBuilder::new(app, "manage", WebviewUrl::App("index.html".into()))
-        .on_new_window(|url, _features| on_new_window_handler(url))
         .title("PyroDisplay computers")
         .inner_size(600.0, 780.0)
         .build();

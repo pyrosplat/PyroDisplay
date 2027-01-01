@@ -1642,6 +1642,18 @@ class Version2LiveTests(unittest.TestCase):
         self.assertEqual(self.app.cfg.update_ui({"ui_size": "huge"}), {})
 
 
+class EmbeddedPythonTests(unittest.TestCase):
+    def test_server_imports_its_own_modules_without_the_script_folder_on_the_path(self):
+        # The Windows app ships an embeddable Python that does not add the script's folder to sys.path.
+        # `python -I` behaves the same way, so the server must add its own folder before importing siblings.
+        import subprocess
+        script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "server", "pyrodisplay.py")
+        r = subprocess.run([sys.executable, "-I", script, "--help"], cwd=tempfile.gettempdir(),
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("usage", r.stdout.lower())
+
+
 class LogTests(unittest.TestCase):
     def test_keys_never_reach_the_log(self):
         import logging

@@ -1,25 +1,14 @@
+![PyroDisplay: display your Steam stats on any screen](docs/header.png)
+
 # PyroDisplay
 
 A live marquee for your Steam games. Shows what you are playing, achievements, friends, weather and more on a small screen, a second monitor, a phone or a tablet.
 
-<p align="center"><img src="docs/img/playing-wide.png" alt="PyroDisplay showing the last played game"></p>
+<p align="center"><img src="docs/img/playing-wide.png" alt="Landscape strip showing the last played game"></p>
 
-<p align="center">
-<img src="docs/img/game.png" width="16%" alt="In a game">
-<img src="docs/img/playing.png" width="16%" alt="Last played">
-<img src="docs/img/rarest.png" width="16%" alt="Rarest achievement">
-<img src="docs/img/friends.png" width="16%" alt="Friends">
-<img src="docs/img/weather.png" width="16%" alt="Weather">
-<img src="docs/img/logo.png" width="16%" alt="Logo screen">
-</p>
+<p align="center"><img src="docs/img/game.png" width="24%" alt="Portrait panel during a game"></p>
 
-<details><summary>Landscape layouts</summary>
-
-<img src="docs/img/game-wide.png" alt="In a game, landscape">
-<img src="docs/img/friends-wide.png" alt="Friends, landscape">
-<img src="docs/img/weather-wide.png" alt="Weather, landscape">
-<img src="docs/img/rarest-wide.png" alt="Rarest achievement, landscape">
-</details>
+<p align="center"><b><a href="https://pyrosplat.github.io/PyroDisplay/#gallery">See every screen</a></b>: in a game, last played, rarest achievement, friends, weather, logo, and the landscape layouts.</p>
 
 ## Get it
 
