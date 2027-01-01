@@ -5,6 +5,7 @@
   "steamgriddb_key": "",
   "orientation": "auto",
   "landscape_rotation": 90,
+  "ui_size": "medium",
   "standby": "dim_clock",
   "idle_mode": "rotate",
   "clock_24h": false,

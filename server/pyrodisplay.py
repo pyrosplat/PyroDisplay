@@ -12,6 +12,7 @@ import datetime
 import hashlib
 import json
 import logging
+import logging.handlers
 import os
 import queue
 import re
@@ -21,6 +22,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -48,6 +50,8 @@ CONFIG_DIR = Path(os.environ.get("PYRODISPLAY_CONFIG_DIR") or _cfg_default)
 DATA_DIR = Path(os.environ.get("PYRODISPLAY_DATA_DIR") or _data_default)
 CONFIG_PATH = CONFIG_DIR / "config.json"
 STATE_PATH = DATA_DIR / "state.json"
+LOG_PATH = DATA_DIR / "server.log"      # rotating log (about 2 MB in total), also shown at /api/log
+CRASH_PATH = DATA_DIR / "crash.log"     # only written if Python itself crashes
 ART_DIR = DATA_DIR / "art"
 
 STEAMID_BASE = 76561197960265728
@@ -60,6 +64,7 @@ DEFAULTS = {
     "steamgriddb_key": "",       # optional, art for non-Steam games
     "orientation": "auto",       # auto | portrait | landscape (auto follows the screen or window shape)
     "landscape_rotation": 90,    # 90 | 270 (which way the panel is turned)
+    "ui_size": "medium",         # fill | large | medium | small (how large the picture may get on a big monitor or TV)
     "standby": "dim_clock",      # dim_clock | dark
     "idle_mode": "rotate",       # rotate | last_game | logo
     "clock_24h": False,
@@ -105,6 +110,7 @@ DEFAULTS = {
 UI_CHOICES = {
     "orientation": ("auto", "portrait", "landscape"),
     "landscape_rotation": (90, 270),
+    "ui_size": ("fill", "large", "medium", "small"),
     "standby": ("dim_clock", "dark"),
     "idle_mode": ("rotate", "last_game", "logo"),
     "logo_bg": ("aurora", "stars", "waves", "grid", "random", "profile", "off"),
@@ -132,7 +138,7 @@ UI_CHOICES = {
 }
 TEXT_LIMITS = {"boot_title": (1, 24), "boot_subtitle": (0, 32), "weather_place": (0, 60)}      # allowed length range
 UI_KEYS = tuple(UI_CHOICES) + tuple(TEXT_LIMITS) + ("boot_video", "font", "font_color", "night_start", "night_end", "countdowns")
-PUBLIC_CFG_KEYS = ("orientation", "landscape_rotation", "standby", "idle_mode",
+PUBLIC_CFG_KEYS = ("orientation", "landscape_rotation", "ui_size", "standby", "idle_mode",
                    "clock_24h", "show_temps", "show_ip", "theme", "boot_title", "boot_subtitle",
                    "boot_style", "boot_video", "boot_video_fit", "intro_mark", "font", "font_color",
                    "hourly_intro", "weather", "weather_units", "friends", "friend_alerts", "show_news", "show_downloads",
@@ -927,6 +933,96 @@ class Hub:
 
 
 # --------------------------------------------------------------------------
+# Logging and diagnostics
+# --------------------------------------------------------------------------
+HEX32 = re.compile(r"\b[0-9A-Fa-f]{32}\b")
+
+
+class RedactingFormatter(logging.Formatter):
+    """Never let an API key reach a log file, even inside an error message or traceback."""
+    def format(self, record):
+        return HEX32.sub("[key]", super().format(record))
+
+
+_crash_file = None
+
+
+def setup_logging(verbose=False):
+    fmt = RedactingFormatter("%(asctime)s %(levelname)s %(message)s")
+    root = logging.getLogger()
+    root.setLevel(logging.DEBUG if verbose else logging.INFO)
+    out = logging.StreamHandler(sys.stdout)
+    out.setFormatter(fmt)
+    root.addHandler(out)
+    try:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        fh = logging.handlers.RotatingFileHandler(LOG_PATH, maxBytes=512 * 1024, backupCount=3, encoding="utf-8")
+        fh.setFormatter(fmt)
+        root.addHandler(fh)
+    except OSError as exc:
+        log.warning("cannot write %s: %s", LOG_PATH, exc)
+
+
+def install_crash_hooks():
+    """Make every way the server can end leave a line in the log."""
+    global _crash_file
+
+    def on_exception(exc_type, exc, tb):
+        log.critical("uncaught exception, the server is stopping", exc_info=(exc_type, exc, tb))
+
+    def on_thread_exception(args):
+        if args.exc_type is SystemExit:
+            return
+        name = getattr(args.thread, "name", "?")
+        log.critical("uncaught exception in thread %s", name, exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+
+    sys.excepthook = on_exception
+    threading.excepthook = on_thread_exception
+    try:
+        import faulthandler
+        _crash_file = open(CRASH_PATH, "a")
+        faulthandler.enable(file=_crash_file)          # a crash inside Python or a library leaves a traceback here
+    except Exception:
+        pass
+    import atexit
+    import signal
+    atexit.register(lambda: log.info("server process exiting"))
+
+    def on_signal(num, frame):
+        try:
+            name = signal.Signals(num).name
+        except ValueError:
+            name = str(num)
+        log.warning("received %s, the server was told to stop (by the system, the launcher or a terminal closing)", name)
+        signal.signal(num, signal.SIG_DFL)              # then end exactly as it would have without this hook
+        os.kill(os.getpid(), num)
+
+    for name in ("SIGTERM", "SIGHUP"):
+        sig = getattr(signal, name, None)
+        if sig is not None:
+            try:
+                signal.signal(sig, on_signal)
+            except (ValueError, OSError):
+                pass
+
+
+def dump_stacks():
+    names = {t.ident: t.name for t in threading.enumerate()}
+    parts = []
+    for ident, frame in sys._current_frames().items():
+        parts.append("--- %s ---\n%s" % (names.get(ident, ident), "".join(traceback.format_stack(frame)[-6:])))
+    return "\n".join(parts)
+
+
+def rss_mb():
+    try:
+        pages = int(Path("/proc/self/statm").read_text().split()[1])
+        return round(pages * os.sysconf("SC_PAGE_SIZE") / 1048576)
+    except (OSError, ValueError, IndexError, AttributeError):
+        return None
+
+
+# --------------------------------------------------------------------------
 # Demo artwork (no Steam needed)
 # --------------------------------------------------------------------------
 def demo_svg(kind, title, variant):
@@ -1049,6 +1145,9 @@ class PyroDisplay:
         self.steam = SteamLocal(cfg)
         self.hub = Hub()
         self.lock = threading.RLock()
+        self.started = time.time()
+        self.fast_done = self.slow_done = time.time()
+        self.last_clientlog = 0.0
         self.game = None
         self.last_game = None
         self.recent_games = []          # newest first, up to RECENT_MAX, includes last_game
@@ -2130,6 +2229,7 @@ class PyroDisplay:
                     self.fast_tick()
                 except Exception:
                     log.exception("tick failed")
+                self.fast_done = time.time()
                 time.sleep(2)
 
         def slow():
@@ -2147,14 +2247,39 @@ class PyroDisplay:
                     self.hub.publish("ping", {"now": int(time.time() * 1000)})
                 except Exception:
                     log.exception("slow refresh failed")
+                self.slow_done = time.time()
                 time.sleep(5)
 
         if not self.demo and not self.last_game:
             threading.Thread(target=self._init_last_game, daemon=True).start()
         for fn in (fast, slow):
             threading.Thread(target=fn, daemon=True).start()
+        threading.Thread(target=self.watchdog, daemon=True, name="watchdog").start()
         if not self.demo:
             threading.Thread(target=self.update_loop, daemon=True).start()
+
+    def watchdog(self):
+        """Writes a line every 5 minutes, and the stacks of every thread if a loop stops making progress."""
+        last_beat = time.time()
+        dumped = {}
+        while True:
+            time.sleep(10)
+            now = time.time()
+            for name, stamp, limit in (("game detection", self.fast_done, 30), ("Steam/weather refresh", self.slow_done, 180)):
+                if now - stamp > limit and dumped.get(name) != stamp:
+                    dumped[name] = stamp
+                    log.error("%s has been stuck for %d s, thread stacks follow:\n%s", name, now - stamp, dump_stacks())
+                elif dumped.get(name) and now - stamp <= limit:
+                    log.warning("%s is moving again", name)
+                    dumped[name] = None
+            if now - last_beat >= 300:
+                last_beat = now
+                with self.lock:
+                    game = self.game["name"] if self.game else "none"
+                mem = rss_mb()
+                log.info("alive: up %d min, %d display(s) connected, game: %s, %d threads, last detection %d s ago%s",
+                         (now - self.started) / 60, len(self.hub.clients), game, threading.active_count(), now - self.fast_done,
+                         ", %d MB" % mem if mem else "")
 
     def _init_last_game(self):
         last = self.fetch_recent_game()
@@ -2386,6 +2511,18 @@ def make_handler(app):
             self.end_headers()
             self.wfile.write(body)
 
+        def _index(self):
+            """The display page with the look settings built in, so the very first frame (before any data
+            arrives) already has the right orientation, theme and standby style."""
+            try:
+                html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+            except OSError:
+                return self._send(404, b"not found", "text/plain")
+            first = {k: app.cfg.get(k) for k in ("orientation", "landscape_rotation", "ui_size", "standby", "theme", "clock_24h")}
+            tag = "<script>window.PD0=%s;</script>" % json.dumps(first).replace("</", "<\\/")
+            html = html.replace("<head>", "<head>" + tag, 1)
+            self._send(200, html.encode("utf-8"), "text/html; charset=utf-8")
+
         def _json(self, obj, code=200):
             self._send(code, json.dumps(obj).encode(), "application/json")
 
@@ -2402,6 +2539,22 @@ def make_handler(app):
                 return self._events()
             if path == "/health":
                 return self._send(200, b"ok", "text/plain")
+            if path == "/api/orient":                   # read by the Pi's waiting screen, which lives on another origin
+                body = json.dumps({"orientation": app.cfg.get("orientation"), "landscape_rotation": app.cfg.get("landscape_rotation")})
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body.encode())
+                return
+            if path == "/api/log":                      # the newest part of the server log, for bug reports
+                try:
+                    tail = "\n".join(LOG_PATH.read_text(encoding="utf-8", errors="replace").splitlines()[-400:])
+                except OSError:
+                    tail = "no log yet"
+                return self._send(200, tail.encode("utf-8")[-200000:], "text/plain; charset=utf-8")
             if path == "/manifest.webmanifest":
                 manifest = {"id": "/", "name": "PyroDisplay", "short_name": "PyroDisplay", "start_url": "/", "scope": "/",
                             "display": "fullscreen", "display_override": ["fullscreen", "standalone"],
@@ -2477,6 +2630,8 @@ def make_handler(app):
                     if custom.is_file():
                         return self._file(custom)
                 return self._file(WEB_DIR / "logo.svg")
+            if path in ("/", "/index.html"):
+                return self._index()
             if path in STATIC and STATIC[path]:
                 return self._file(WEB_DIR / STATIC[path])
             m = ART_ROUTE.match(path)
@@ -2646,6 +2801,16 @@ def make_handler(app):
                 self._json({"ok": True})
                 threading.Timer(0.3, app.quit_server).start()
                 return
+            if route == "/api/clientlog":                 # what a display saw, so it appears next to the server's own lines
+                try:
+                    n = int(self.headers.get("Content-Length") or 0)
+                    text = self.rfile.read(min(n, 512)).decode("utf-8", "replace")
+                except (ValueError, OSError):
+                    text = ""
+                if text and time.time() - app.last_clientlog > 0.5:
+                    app.last_clientlog = time.time()
+                    log.info("display %s says: %s", self.client_address[0], " ".join(text.split())[:400])
+                return self._send(204, b"", "text/plain")
             if route in ("/api/setup", "/api/setup/test"):
                 try:
                     n = int(self.headers.get("Content-Length") or 0)
@@ -2785,7 +2950,13 @@ def make_handler(app):
             self.send_header("Cache-Control", "no-cache")
             self.send_header("X-Accel-Buffering", "no")
             self.end_headers()
+            self.connection.settimeout(30)          # a display that vanished without saying goodbye is dropped, not waited on forever
             q = app.hub.subscribe()
+            who = self.client_address[0]
+            agent = (self.headers.get("User-Agent") or "")[:60]
+            began = time.time()
+            reason = "closed"
+            log.info("display connected: %s (%s), %d connected", who, agent, len(app.hub.clients))
             try:
                 snap = json.dumps(app.with_clock(app.snapshot()), separators=(",", ":"))
                 self.wfile.write(("retry: 3000\nevent: state\ndata: %s\n\n" % snap).encode())
@@ -2795,10 +2966,11 @@ def make_handler(app):
                     except queue.Empty:
                         event, data = "ping", json.dumps({"now": int(time.time() * 1000)})
                     self.wfile.write(("event: %s\ndata: %s\n\n" % (event, data)).encode())
-            except (BrokenPipeError, ConnectionResetError, OSError):
-                pass
+            except (BrokenPipeError, ConnectionResetError, OSError) as exc:
+                reason = type(exc).__name__
             finally:
                 app.hub.unsubscribe(q)
+                log.info("display disconnected: %s after %d s (%s), %d connected", who, time.time() - began, reason, len(app.hub.clients))
 
     return Handler
 
@@ -2827,8 +2999,9 @@ def main(argv=None):
         Config(args.config)
         print("check ok" if ok else "check failed: web files missing")
         return 0 if ok else 1
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
+    setup_logging(args.verbose)
+    install_crash_hooks()
+    log.info("starting PyroDisplay %s, Python %s, %s, pid %d", updater.read_version(APP_DIR), sys.version.split()[0], sys.platform, os.getpid())
     cfg = Config(args.config)
     app = PyroDisplay(cfg, demo=args.demo)
     port = args.port or int(cfg.get("port"))

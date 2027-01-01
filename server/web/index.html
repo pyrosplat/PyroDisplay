@@ -774,6 +774,11 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
 .landscape .f-list.scroll .f-card{flex:0 0 calc((100% - 28px)/3);max-width:none;scroll-snap-align:start}
 .portrait.mid .f-list.scroll .f-card,.portrait.short .f-list.scroll .f-card{flex-basis:calc((100% - 14px)/2)}
 .landscape.narrow .f-list.scroll{flex-wrap:nowrap}
+/* long names and game titles wrap onto a second line instead of ending in "..." */
+.fc-head .nm{white-space:normal;overflow-wrap:anywhere;line-height:1.05}
+.fc-head .st{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.landscape.std .f-list.rich{height:300px}
+.landscape.std .fc-ach .m{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 </style>
 </head>
 <body>
@@ -894,7 +899,7 @@ function pad(n){return n<10?"0"+n:""+n}
 function serverNow(){return Date.now()+offset}
 function clockParts(){
   var d=new Date(serverNow()+tz*60000), h=d.getUTCHours(), m=d.getUTCMinutes();
-  var h24=S&&S.cfg&&S.cfg.clock_24h;
+  var h24=(S&&S.cfg?S.cfg:firstCfg()).clock_24h;
   if(h24) return {t:pad(h)+":"+pad(m),ap:""};
   var ap=h>=12?"PM":"AM"; h=h%12; if(h===0)h=12;
   return {t:h+":"+pad(m),ap:ap};
@@ -931,8 +936,14 @@ function setSrc(img,url){
    The stage is sized to the screen's own shape so it always fills the whole screen.
    Strip panels (the 480x1920 display) follow the Orientation setting; phones, tablets and
    monitors follow their own orientation unless ?orient= is given. */
+var UI_CAPS={fill:0,large:1.5,medium:1.2,small:1};     // how far the picture may be enlarged on a big monitor or TV
+function firstCfg(){                                  // settings known before any data arrives (built into the page by the server)
+  var d=window.PD0||{};
+  return {orientation:d.orientation||"auto",landscape_rotation:d.landscape_rotation||90,ui_size:d.ui_size||"medium",
+          standby:d.standby||"dim_clock",theme:d.theme,clock_24h:d.clock_24h};
+}
 function fit(){
-  var cfg=S?S.cfg:{orientation:"auto",landscape_rotation:90};
+  var cfg=S?S.cfg:firstCfg();
   var pw=window.innerWidth, ph=window.innerHeight;
   var strip=Math.max(pw,ph)/Math.min(pw,ph)>=2.6;
   var want=params.get("orient")||(strip&&cfg.orientation!=="auto"?cfg.orientation:null);   // Auto: follow the screen or window shape
@@ -946,6 +957,10 @@ function fit(){
   var angle=rotate?((rot===270)?90:-90):0;
   var fw=rotate?H:W, fh=rotate?W:H;
   var scale=Math.min(pw/fw,ph/fh);
+  var cap=UI_CAPS[cfg.ui_size||"medium"];
+  if(!strip&&cap>0&&scale>cap){                       // a big screen: give the layout more room instead of blowing everything up
+    var k=scale/cap; W=Math.round(W*k); H=Math.round(H*k); fw=rotate?H:W; fh=rotate?W:H; scale=Math.min(pw/fw,ph/fh);
+  }
   stage.style.width=W+"px"; stage.style.height=H+"px";
   stage.style.transform="translate(-50%,-50%) rotate("+angle+"deg) scale("+scale+")";
   var cls=land?"landscape":"portrait";
@@ -1023,18 +1038,49 @@ function accentFrom(img){
 }
 
 /* ---------- connection ---------- */
+var STALE_MS=25000, SLEEP_MS=15*60000;      // no word from the PC for 25 s: reconnect; for 15 min: sleep (dim clock)
+var staleSince=0, staleWhy="", connectAt=0, lastReport=0;
+function report(m){                        // lets the server's log show what this display saw
+  var n=Date.now(); if(preview||n-lastReport<1000) return; lastReport=n;
+  try{ fetch("/api/clientlog",{method:"POST",body:String(m).slice(0,400),keepalive:true,cache:"no-store"}).catch(function(){}); }catch(e){}
+}
+window.addEventListener("error",function(e){ report("js error: "+(e.message||"?")+" at "+String(e.filename||"").split("/").pop()+":"+(e.lineno||0)); });
+window.addEventListener("unhandledrejection",function(e){ report("js promise error: "+((e.reason&&e.reason.message)||e.reason)); });
+function safe(f){ try{ f(); }catch(e){ report("js error in "+(f.name||"function")+": "+(e&&e.message)); } }
+function touch(){                          // called for every message from the server
+  lastMsg=Date.now();
+  if(!staleSince) return;
+  var secs=Math.round((lastMsg-staleSince)/1000), why=staleWhy; staleSince=0;
+  report("contact back after "+secs+"s ("+why+")");
+  if(secs>60){                             // a long gap: start from a clean page, at most every 2 minutes
+    var last=0; try{ last=+sessionStorage.getItem("pd_reload")||0; }catch(e){}
+    if(Date.now()-last>120000){ try{ sessionStorage.setItem("pd_reload",String(Date.now())); }catch(e){} location.reload(); return; }
+  }
+  setTimeout(connect,0);                   // a fresh connection brings a fresh snapshot (the game may have changed)
+}
 function connect(){
   try{ if(es) es.close(); }catch(e){}
+  connectAt=Date.now();
   es=new EventSource("/events");
-  es.addEventListener("state",function(e){lastMsg=Date.now();onState(JSON.parse(e.data));});
-  es.addEventListener("achievement",function(e){lastMsg=Date.now();queueAch(JSON.parse(e.data));});
-  es.addEventListener("friend",function(e){lastMsg=Date.now();queueFriend(JSON.parse(e.data));});
-  es.addEventListener("recap",function(e){lastMsg=Date.now();showRecap(JSON.parse(e.data));});
-  es.addEventListener("ping",function(e){lastMsg=Date.now();var d=JSON.parse(e.data);offset=d.now-Date.now();});
+  es.addEventListener("state",function(e){touch();onState(JSON.parse(e.data));});
+  es.addEventListener("achievement",function(e){touch();queueAch(JSON.parse(e.data));});
+  es.addEventListener("friend",function(e){touch();queueFriend(JSON.parse(e.data));});
+  es.addEventListener("recap",function(e){touch();showRecap(JSON.parse(e.data));});
+  es.addEventListener("ping",function(e){touch();var d=JSON.parse(e.data);offset=d.now-Date.now();});
   es.onerror=function(){ if(es.readyState===2) setTimeout(connect,3000); };
 }
 setInterval(function(){
-  if(!standby && !preview && Date.now()-lastMsg>25000){ standby=true; render(); connect(); }
+  if(preview) return;
+  var retry=!es||es.readyState===2||Date.now()-connectAt>20000;   // do not cancel a connection that is still being made
+  if(firstState){ if(retry) connect(); return; }
+  if(Date.now()-lastMsg<=STALE_MS) return;
+  if(!staleSince){                          // first sign of trouble: stop showing a game that may be over, keep cycling screens
+    staleSince=lastMsg; staleWhy="connection "+(es?es.readyState:"none")+", browser online "+navigator.onLine;
+    if(S&&S.game) S.game=null;
+    safe(render);
+  }
+  if(Date.now()-lastMsg>SLEEP_MS&&!standby){ standby=true; safe(render); }   // only after 15 minutes of silence
+  if(retry) connect();
 },5000);
 
 function onState(s){
@@ -1050,7 +1096,7 @@ function onState(s){
   if(first && (preview==="ach"||preview==="rare"||preview==="legend")) setTimeout(demoAch,1200);
   if(s.game&&preview!=="recap") hideRecap();
   if(first && preview==="recap") setTimeout(function(){showRecap(demoRecap(),true);},1200);
-  fit(); render(); applyNight(); applyShift();
+  safe(fit); safe(render); safe(applyNight); safe(applyShift);
 }
 
 /* ---------- scenes ---------- */
@@ -1093,13 +1139,13 @@ function applyFont(){
 function render(){
   fit();
   applyFont();
-  var scene=currentScene(), cfg=S?S.cfg:{standby:"dim_clock"};
+  var scene=currentScene(), cfg=S?S.cfg:firstCfg();
   setOn("#standby",scene==="standby"); setOn("#idle",scene==="idle");
   setOn("#game",scene==="game"); setOn("#boot",scene==="boot");
   $("#standby").classList.toggle("dark",cfg.standby==="dark");
   $("#cclock").classList.toggle("on",scene==="idle"||scene==="game");
   $("#cdate").classList.toggle("on",scene==="idle"||scene==="game");
-  applyTheme(params.get("theme")||(S&&S.cfg.theme)||"auto");
+  applyTheme(params.get("theme")||(S?S.cfg.theme:firstCfg().theme)||"auto");
   $("#ipchip").textContent=(S&&S.cfg.show_ip!==false&&S.addr)?S.addr:"";
   $("#b-title").textContent=(S&&S.cfg.boot_title)||"STEAM MACHINE";
   $("#b-sub").textContent=S?(S.cfg.boot_subtitle||""):"";

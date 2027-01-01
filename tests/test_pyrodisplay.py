@@ -1620,5 +1620,40 @@ class Version2LiveTests(unittest.TestCase):
         self.assertIn("javascript", ctype)
 
 
+    def test_log_route_and_client_reports(self):
+        status, body, ctype, _ = self.req("GET", "/api/log")
+        self.assertEqual(status, 200)
+        self.assertIn("text/plain", ctype)
+        status, *_ = self.req("POST", "/api/clientlog", b"contact back after 40s")
+        self.assertEqual(status, 204)
+
+    def test_orientation_is_built_into_the_first_frame(self):
+        status, body, ctype, _ = self.req("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"window.PD0=", body)
+        self.assertIn(b"\"ui_size\"", body)
+        status, body, *_ = self.req("GET", "/api/orient")
+        data = json.loads(body)
+        self.assertIn(data["orientation"], ("auto", "portrait", "landscape"))
+        self.assertIn(data["landscape_rotation"], (90, 270))
+
+    def test_interface_size_choices(self):
+        self.assertEqual(self.app.cfg.update_ui({"ui_size": "small"}), {"ui_size": "small"})
+        self.assertEqual(self.app.cfg.update_ui({"ui_size": "huge"}), {})
+
+
+class LogTests(unittest.TestCase):
+    def test_keys_never_reach_the_log(self):
+        import logging
+        key = "0123456789ABCDEF0123456789abcdef"
+        rec = logging.LogRecord("x", logging.ERROR, "f", 1, "request failed for key=%s", (key,), None)
+        out = pd.RedactingFormatter("%(message)s").format(rec)
+        self.assertNotIn(key, out)
+        self.assertIn("[key]", out)
+
+    def test_dump_stacks_lists_threads(self):
+        self.assertIn("MainThread", pd.dump_stacks())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

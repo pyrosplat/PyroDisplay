@@ -129,18 +129,21 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
   <details class="sec" id="s-display" open>
     <summary><h2>Display</h2><span class="sum" id="sum-display"></span></summary>
     <div class="body">
-      <label class="row"><span class="lab">Orientation<div class="hint">Auto follows the shape of the screen or window. Pick Portrait or Landscape to force one.</div></span>
+      <label class="row"><span class="lab">Orientation<div class="hint">Auto follows the shape of the screen or window. Pick Portrait or Landscape to force one. The display remembers it, even before the PC answers.</div></span>
         <span class="ctl"><select id="orientation"><option value="auto">Auto (follow the screen)</option><option value="portrait">Portrait (480x1920)</option><option value="landscape">Landscape (1920x480)</option></select></span></label>
-      <div class="sub3">Theme</div>
-      <div class="tiles" id="themes"></div>
+      <label class="row"><span class="lab">Landscape direction<div class="hint">Flip this if landscape is upside down</div></span>
+        <span class="ctl"><select id="landscape_rotation"><option value="90">Counter-clockwise</option><option value="270">Clockwise</option></select></span></label>
+      <label class="row"><span class="lab">Interface size<div class="hint">On a monitor or TV: smaller fits more on screen, Fill makes everything as large as the screen allows. The Pi panel is not affected.</div></span>
+        <span class="ctl"><select id="ui_size"><option value="fill">Fill the screen</option><option value="large">Large</option><option value="medium">Medium</option><option value="small">Small</option></select></span></label>
       <label class="row"><span class="lab">Clock</span>
         <span class="ctl"><select id="clock_24h"><option value="false">12 hour</option><option value="true">24 hour</option></select></span></label>
-    </div>
-  </details>
-
-  <details class="sec" id="s-font">
-    <summary><h2>Font and colour</h2><span class="sum" id="sum-font"></span></summary>
-    <div class="body">
+      <label class="row"><span class="lab">CPU / GPU temps</span>
+        <span class="ctl"><select id="show_temps"><option value="true">Show</option><option value="false">Hide</option></select></span></label>
+      <label class="row"><span class="lab">Show address in the corner<div class="hint">This machine's IP, for opening the display on other devices</div></span>
+        <span class="ctl"><select id="show_ip"><option value="true">Show</option><option value="false">Hide</option></select></span></label>
+      <div class="sub3">Theme</div>
+      <div class="tiles" id="themes"></div>
+      <div class="sub3" style="margin-top:14px">Font and colour</div>
       <div id="fprev"><div class="big">GAMING CENTER 12:45</div><div class="small">Hollow Garden · 42,318 playing · 3h 12m</div></div>
       <div class="sub3">Font (used for all text)</div>
       <div class="tiles" id="fonts"></div>
@@ -151,11 +154,12 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
       <div class="sub3">Text colour (light colours read best on the dark background)</div>
       <div class="swatches" id="colors"></div>
       <div class="hint"><a href="/font/b/LICENSES.txt" target="_blank" style="color:var(--acc)">Licences for the bundled fonts</a> (all open source). Fonts you upload are yours to license.</div>
+      <div class="hint" id="ffolder"></div>
     </div>
   </details>
 
-  <details class="sec" id="s-idle">
-    <summary><h2>Idle and standby</h2><span class="sum" id="sum-idle"></span></summary>
+  <details class="sec" id="s-screens">
+    <summary><h2>Screens and extras</h2><span class="sum" id="sum-screens"></span></summary>
     <div class="body">
       <label class="row"><span class="lab">Idle screen<div class="hint">What shows when no game is running</div></span>
         <span class="ctl"><select id="idle_mode"><option value="rotate">Rotate: last game and logo</option><option value="last_game">Last played game</option><option value="logo">Logo only</option></select></span></label>
@@ -163,14 +167,9 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
         <span class="ctl"><select id="scene_bg"><option value="aurora">Aurora</option><option value="stars">Drifting stars</option><option value="waves">Waves</option><option value="grid">Neon grid</option><option value="random">Random</option><option value="off">Plain</option></select></span></label>
       <label class="row"><span class="lab">Logo screen background<div class="hint">Profile uses your equipped Steam profile background (animated ones play). Needs a Steam API key and a public profile</div></span>
         <span class="ctl"><select id="logo_bg"><option value="aurora">Aurora</option><option value="stars">Drifting stars</option><option value="waves">Waves</option><option value="grid">Neon grid</option><option value="random">Random</option><option value="profile">My Steam profile background</option><option value="off">Plain</option></select></span></label>
-      <label class="row"><span class="lab">Standby<div class="hint">When the PC is off or asleep</div></span>
+      <label class="row"><span class="lab">Standby<div class="hint">Shown after 15 minutes without contact from the PC (off or asleep)</div></span>
         <span class="ctl"><select id="standby"><option value="dim_clock">Dim clock</option><option value="dark">Dark</option></select></span></label>
-    </div>
-  </details>
-
-  <details class="sec" id="s-friends">
-    <summary><h2>Friends and extras</h2><span class="sum" id="sum-friends"></span></summary>
-    <div class="body">
+      <div class="sub3" style="margin-top:18px">Friends</div>
       <label class="row"><span class="lab">Friends activity<div class="hint">Online friends on the idle screen and in game. Names show on the display, so turn this off if others can see it</div></span>
         <span class="ctl"><select id="friends"><option value="true">On</option><option value="false">Off</option></select></span></label>
       <label class="row"><span class="lab">Friend popups<div class="hint">Checked about every 20 seconds, so they are not instant</div></span>
@@ -180,12 +179,7 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
       <label class="row"><span class="lab">Download progress<div class="hint">Shows while Steam is downloading or updating a game</div></span>
         <span class="ctl"><select id="show_downloads"><option value="true">On</option><option value="false">Off</option></select></span></label>
       <div class="hint">Friends need a Steam API key and a visible game status. Chat message popups are not supported.</div>
-    </div>
-  </details>
-
-  <details class="sec" id="s-weather">
-    <summary><h2>Weather</h2><span class="sum" id="sum-weather"></span></summary>
-    <div class="body">
+      <div class="sub3" style="margin-top:18px">Weather</div>
       <label class="row"><span class="lab">Weather on the idle screen<div class="hint">Current conditions, today's high and low, and a 3 day forecast. Free service (Open-Meteo), no account needed</div></span>
         <span class="ctl"><select id="weather"><option value="false">Off</option><option value="true">On</option></select></span></label>
       <label class="row"><span class="lab">Location<div class="hint">A city or a ZIP code, for example Austin, TX or 78701</div></span>
@@ -194,6 +188,18 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
       <label class="row"><span class="lab">Units</span>
         <span class="ctl"><select id="weather_units"><option value="f">Fahrenheit, mph</option><option value="c">Celsius, km/h</option></select></span></label>
       <div class="btns"><a href="/?preview=weather" target="_blank">Preview</a></div>
+      <div class="sub3" style="margin-top:18px">Recap, rarest, QR and countdowns</div>
+      <label class="row"><span class="lab">Session recap<div class="hint">After a game of 5 minutes or more: time played, achievements earned, rarest unlock</div></span>
+        <span class="ctl"><select id="show_recap"><option value="true">On</option><option value="false">Off</option></select></span></label>
+      <label class="row"><span class="lab">Rarest achievement<div class="hint">Idle screen showing your rarest unlock from the last game</div></span>
+        <span class="ctl"><select id="show_rarest"><option value="true">On</option><option value="false">Off</option></select></span></label>
+      <label class="row"><span class="lab">QR code screen<div class="hint">Idle screen with a code that opens these settings on a phone</div></span>
+        <span class="ctl"><select id="show_qr"><option value="false">Off</option><option value="true">On</option></select></span></label>
+      <div class="sub3" style="margin-top:14px">Countdowns (up to 6, shown on the idle screen until the day arrives)</div>
+      <div id="cdlist"></div>
+      <div class="cdadd"><input type="text" id="cd_name" maxlength="30" placeholder="Name, e.g. Road trip"><input type="date" id="cd_date"><input type="time" id="cd_time" title="Time of day (optional)"><button type="button" id="cd_add">Add</button></div>
+      <div class="hint" id="cdmsg" style="margin-top:6px"></div>
+      <div class="btns"><a href="/?preview=countdown" target="_blank">Countdown</a><a href="/?preview=rarest" target="_blank">Rarest</a><a href="/?preview=recap" target="_blank">Recap</a><a href="/?preview=qr" target="_blank">QR</a></div>
     </div>
   </details>
 
@@ -211,12 +217,7 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
         <span class="ctl"><input type="text" id="boot_title" maxlength="24"></span></label>
       <label class="row"><span class="lab">Subtitle<div class="hint">A small line under the name. Leave empty to hide it.</div></span>
         <span class="ctl"><input type="text" id="boot_subtitle" maxlength="32"><button type="button" class="mini" id="usesteam" style="display:none">Use my Steam name</button></span></label>
-    </div>
-  </details>
-
-  <details class="sec" id="s-video">
-    <summary><h2>My startup video</h2><span class="sum" id="sum-video"></span></summary>
-    <div class="body">
+      <div class="sub3" style="margin-top:18px">My startup video</div>
       <details class="tips"><summary>Tips for best results</summary>
         <div class="hint">MP4 (H.264), 5 to 15 seconds, under 20 MB, made for your display's shape (480x1920 portrait or 1920x480 landscape). Sound is ignored. WebM, M4V and MOV also work. A Raspberry Pi 3B plays small clips best. If a video fails to play, the Pulse animation plays instead.</div></details>
       <label class="row"><span class="lab">Video</span>
@@ -227,6 +228,7 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
         <span class="ctl"><label class="mini" for="upload">Upload a video</label><input type="file" id="upload" accept=".mp4,.m4v,.webm,.mov,video/mp4,video/webm">
         <button type="button" class="mini danger" id="delvideo" style="display:none">Delete selected</button></span></div>
       <div id="vmsg"></div>
+      <div class="hint" id="vfolder" style="padding-top:8px"></div>
     </div>
   </details>
 
@@ -243,25 +245,8 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
     </div>
   </details>
 
-  <details class="sec" id="s-scenes">
-    <summary><h2>Extra screens</h2><span class="sum" id="sum-scenes"></span></summary>
-    <div class="body">
-      <label class="row"><span class="lab">Session recap<div class="hint">After a game of 5 minutes or more: time played, achievements earned, rarest unlock</div></span>
-        <span class="ctl"><select id="show_recap"><option value="true">On</option><option value="false">Off</option></select></span></label>
-      <label class="row"><span class="lab">Rarest achievement<div class="hint">Idle screen showing your rarest unlock from the last game</div></span>
-        <span class="ctl"><select id="show_rarest"><option value="true">On</option><option value="false">Off</option></select></span></label>
-      <label class="row"><span class="lab">QR code screen<div class="hint">Idle screen with a code that opens these settings on a phone</div></span>
-        <span class="ctl"><select id="show_qr"><option value="false">Off</option><option value="true">On</option></select></span></label>
-      <div class="sub3" style="margin-top:14px">Countdowns (up to 6, shown on the idle screen until the day arrives)</div>
-      <div id="cdlist"></div>
-      <div class="cdadd"><input type="text" id="cd_name" maxlength="30" placeholder="Name, e.g. Road trip"><input type="date" id="cd_date"><input type="time" id="cd_time" title="Time of day (optional)"><button type="button" id="cd_add">Add</button></div>
-      <div class="hint" id="cdmsg" style="margin-top:6px"></div>
-      <div class="btns"><a href="/?preview=countdown" target="_blank">Countdown</a><a href="/?preview=rarest" target="_blank">Rarest</a><a href="/?preview=recap" target="_blank">Recap</a><a href="/?preview=qr" target="_blank">QR</a></div>
-    </div>
-  </details>
-
   <details class="sec" id="s-update">
-    <summary><h2>Updates</h2><span class="sum" id="sum-update"></span></summary>
+    <summary><h2>Updates and backup</h2><span class="sum" id="sum-update"></span></summary>
     <div class="body">
       <div id="updline" class="hint" style="font-size:15px">Checking...</div>
       <div class="btns">
@@ -271,37 +256,18 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
       <div id="updmsg"></div>
       <label class="row"><span class="lab">Install updates automatically<div class="hint">Off by default. When on, new releases install themselves within minutes</div></span>
         <span class="ctl"><select id="auto_update"><option value="false">Off</option><option value="true">On</option></select></span></label>
-    </div>
-  </details>
-
-  <details class="sec" id="s-backup">
-    <summary><h2>Backup, phone and apps</h2><span class="sum" id="sum-backup"></span></summary>
-    <div class="body">
-      <div class="sub3">Open these settings on your phone</div>
-      <div id="qrbox"><img src="/qr.svg?p=/settings" alt="QR code for the settings page"></div>
+      <div class="sub3" style="margin-top:18px">Backup, phone and apps</div>
+      <div class="sub3" style="margin-top:8px">Open these settings on your phone</div>
+      <div class="qrbox"><img src="/qr.svg?p=/settings" alt="QR code for the settings page"></div>
       <div class="hint">Scan with your phone camera. Both need to be on the same network.</div>
       <div class="sub3" style="margin-top:16px">Get the app for another device</div>
-      <div id="qrbox"><img src="/qr.svg?p=download" alt="QR code for the app download page"></div>
+      <div class="qrbox"><img src="/qr.svg?p=download" alt="QR code for the app download page"></div>
       <div class="hint">Scan with a phone or open <a href="https://pyrosplat.github.io/PyroDisplay/" target="_blank" rel="noopener" style="color:var(--acc)">pyrosplat.github.io/PyroDisplay</a> on another PC. It offers the right file for that device (Android, Windows or Linux).</div>
       <div class="sub3" style="margin-top:16px">Backup</div>
       <div class="btns"><a href="/api/backup" download="pyrodisplay-settings.json">Download settings</a>
         <label class="mini" for="rupload" style="cursor:pointer">Restore from file</label><input type="file" id="rupload" accept=".json,application/json"></div>
       <div id="bmsg"></div>
       <div class="hint">Backups hold display settings only. Steam keys and IDs are never included.</div>
-    </div>
-  </details>
-
-  <details class="sec" id="s-adv">
-    <summary><h2>Advanced</h2><span class="sum" id="sum-adv"></span></summary>
-    <div class="body">
-      <label class="row"><span class="lab">Landscape turns the panel<div class="hint">Flip this if landscape is upside down</div></span>
-        <span class="ctl"><select id="landscape_rotation"><option value="90">Counter-clockwise</option><option value="270">Clockwise</option></select></span></label>
-      <label class="row"><span class="lab">CPU / GPU temps</span>
-        <span class="ctl"><select id="show_temps"><option value="true">Show</option><option value="false">Hide</option></select></span></label>
-      <label class="row"><span class="lab">Show address in the corner<div class="hint">This machine's IP, for opening the display on other devices</div></span>
-        <span class="ctl"><select id="show_ip"><option value="true">Show</option><option value="false">Hide</option></select></span></label>
-      <div class="hint" id="vfolder" style="padding-top:8px"></div>
-      <div class="hint" id="ffolder"></div>
     </div>
   </details>
 
@@ -320,15 +286,17 @@ main.multi{display:flex;gap:0 14px;align-items:flex-start}
       </div>
       <div class="sub3" style="margin-top:16px">Status</div>
       <table id="status"></table>
+      <div class="hint" style="margin-top:10px"><a href="/api/log" target="_blank" style="color:var(--acc)">Open the server log</a>. If the display ever gets stuck, send the last lines of it.</div>
     </div>
   </details>
+
 
 </main>
 <div id="dock"><span id="ipchip"></span>
   <a id="tog" href="/" aria-label="Back to the display" title="Back to the display"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></a>
 </div>
 <script>
-var ids=["orientation","landscape_rotation","idle_mode","standby","clock_24h","show_temps","show_ip","intro_mark","boot_video_fit","friends","friend_alerts","show_news","show_downloads","hourly_intro","weather","weather_units","night_mode","pixel_shift","show_recap","show_rarest","show_qr","logo_bg","scene_bg","auto_update"];
+var ids=["orientation","landscape_rotation","ui_size","idle_mode","standby","clock_24h","show_temps","show_ip","intro_mark","boot_video_fit","friends","friend_alerts","show_news","show_downloads","hourly_intro","weather","weather_units","night_mode","pixel_shift","show_recap","show_rarest","show_qr","logo_bg","scene_bg","auto_update"];
 var texts=["boot_title","boot_subtitle","weather_place"];
 var STYLES=[["pulse","Pulse"],["neon","Neon"],["glitch","Glitch"],["warp","Warp"],["minimal","Minimal"],["video","My video"],["cycle","Cycle"],["random","Random"]];
 // keep THEMES in step with index.html
@@ -369,28 +337,23 @@ function paint(){
   vt.querySelector(".pv").href="/?preview=boot&boot_style=video&video="+encodeURIComponent(vname);
   var th=THEMES.filter(function(t){return t[0]===cfg.theme;})[0];
   var styleName=(STYLES.filter(function(s){return s[0]===cfg.boot_style;})[0]||["","Pulse"])[1];
-  $("sum-display").textContent=(LABELS.orientation[cfg.orientation]||"")+" · "+(th?th[1]:"")+" · "+(cfg.clock_24h?"24 hour":"12 hour");
-  $("sum-idle").textContent=(LABELS.idle_mode[cfg.idle_mode]||"")+" · "+(LABELS.standby[cfg.standby]||"");
   $("sum-startup").textContent=styleName+(cfg.hourly_intro?" · hourly":"")+" · "+(cfg.boot_title||"");
-  $("sum-video").textContent=cfg.boot_video||(videos.length?"Not selected":"No video");
   var fl=fontLabel(cfg.font);
   var colName=(COLORS.filter(function(c){return c[0]===cfg.font_color;})[0]||[0,/^#/.test(cfg.font_color||"")?"Custom":"Auto"])[1];
-  $("sum-font").textContent=fl+" · "+colName;
+  $("sum-display").textContent=(LABELS.orientation[cfg.orientation]||"")+" · "+(th?th[1]:"")+" · "+fl;
   q("#fonts .tile").forEach(function(t){t.classList.toggle("on",t.dataset.val===String(cfg.font));});
   q("#colors .sw2").forEach(function(b){b.classList.toggle("on",b.dataset.val===String(cfg.font_color));});
   var cc=$("customcolor"); if(cc){ var isHex=/^#[0-9a-f]{6}$/i.test(cfg.font_color||""); cc.classList.toggle("on",isHex); if(isHex) cc.value=cfg.font_color; }
   $("fdel").style.display=String(cfg.font||"").indexOf("upload:")===0?"inline-flex":"none";
   paintPreview(); applyLook();
   var FA={all:"All popups",games:"Game popups",off:"No popups"};
-  $("sum-friends").textContent=(cfg.friends===false?"Friends off":"Friends on · "+(FA[cfg.friend_alerts]||""));
-  $("sum-weather").textContent=cfg.weather?((cfg.weather_place||"No location")+" · "+(cfg.weather_units==="c"?"°C":"°F")):"Off";
+  var wx=cfg.weather?("Weather "+(cfg.weather_place||"no location")):"Weather off";
+  $("sum-screens").textContent=(LABELS.idle_mode[cfg.idle_mode]||"")+" · "+(cfg.friends===false?"Friends off":"Friends on")+" · "+wx;
   $("night_start").value=cfg.night_start||"23:00"; $("night_end").value=cfg.night_end||"07:00";
   var NM={off:"Off",dim:"Dim",dark:"Dark"};
   $("sum-night").textContent=(cfg.night_mode&&cfg.night_mode!=="off"?(NM[cfg.night_mode]+" "+cfg.night_start+" to "+cfg.night_end):"Night mode off")+" · Shift "+(cfg.pixel_shift===false?"off":"on");
   var xs=[cfg.show_recap!==false&&"Recap",cfg.show_rarest!==false&&"Rarest",cfg.show_qr&&"QR"].filter(Boolean), nc=(cfg.countdowns||[]).length;
-  $("sum-scenes").textContent=(xs.join(", ")||"None")+(nc?" · "+nc+(nc===1?" countdown":" countdowns"):"");
   paintCountdowns();
-  $("sum-adv").textContent="Temps "+(cfg.show_temps===false?"off":"on")+" · Address "+(cfg.show_ip===false?"off":"on");
   $("ipchip").textContent=(cfg.show_ip!==false&&lastAddr)?lastAddr:"";
 }
 

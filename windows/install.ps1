@@ -20,7 +20,7 @@ $AppLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'PyroDisplay Scree
 function Stop-Server {
     Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -like '*pyrodisplay-run.ps1*' -or $_.CommandLine -like '*pyrodisplay.py*' } |
+        Where-Object { $_.CommandLine -like '*pyrodisplay-run.ps1*' -or $_.CommandLine -like '*pyrodisplay.py*' -or $_.CommandLine -like '*PyroDisplay*supervisor.py*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 
@@ -57,6 +57,7 @@ foreach ($suffix in 'app', 'app.prev', 'app.pending', 'app.new', 'app.bad') {
 Copy-Item -Recurse (Join-Path $Repo 'server') (Join-Path $Base 'app')
 Get-ChildItem (Join-Path $Base 'app') -Recurse -Directory -Filter '__pycache__' | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $Repo 'windows\pyrodisplay-run.ps1') (Join-Path $Base 'pyrodisplay-run.ps1') -Force
+Copy-Item (Join-Path $Repo 'desktop\runtime\supervisor.py') (Join-Path $Base 'supervisor.py') -Force
 [System.IO.File]::WriteAllText((Join-Path $Base 'python.txt'), $Py, (New-Object System.Text.UTF8Encoding $false))
 Ok "Program installed to $Base"
 
@@ -80,11 +81,20 @@ $Port = & $Py -c "import json;print(json.load(open(r'$Conf', encoding='utf-8-sig
 $Port = "$Port".Trim()
 
 # --- start at logon ----------------------------------------------------------
-$runScript = Join-Path $Base 'pyrodisplay-run.ps1'
-$psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runScript`""
+# pythonw.exe has no console at all, so there is no window to see or close by accident. The supervisor keeps the
+# server running, restarts it if it exits and rolls back a bad update.
+$Pw = Join-Path (Split-Path -Parent $Py) 'pythonw.exe'
+if (Test-Path $Pw) {
+    $runExe = $Pw
+    $psArgs = "`"$(Join-Path $Base 'supervisor.py')`" --base `"$Base`" --python `"$Py`""
+} else {
+    $runScript = Join-Path $Base 'pyrodisplay-run.ps1'
+    $runExe = 'powershell.exe'
+    $psArgs = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runScript`""
+}
 $started = $false
 try {
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $psArgs
+    $action = New-ScheduledTaskAction -Execute $runExe -Argument $psArgs
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
     $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable `
         -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero)
@@ -98,11 +108,11 @@ try {
 if (-not $started) {
     $shell = New-Object -ComObject WScript.Shell
     $lnk = $shell.CreateShortcut($Startup)
-    $lnk.TargetPath = 'powershell.exe'
+    $lnk.TargetPath = $runExe
     $lnk.Arguments = $psArgs
     $lnk.WindowStyle = 7
     $lnk.Save()
-    Start-Process -FilePath 'powershell.exe' -ArgumentList $psArgs -WindowStyle Hidden
+    Start-Process -FilePath $runExe -ArgumentList $psArgs -WindowStyle Hidden
     Ok 'Startup shortcut created'
 }
 

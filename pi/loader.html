@@ -6,6 +6,7 @@
 <title>PyroDisplay</title>
 <style>
 html,body{margin:0;width:100%;height:100%;background:#000;overflow:hidden;cursor:none}
+#box{position:absolute;left:0;top:0;width:100%;height:100%}
 #c{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .ring{position:absolute;width:240px;height:240px;border-radius:50%;border:5px solid #5aaaff;opacity:0;
       animation:grow 2.4s cubic-bezier(.2,.6,.4,1) infinite;will-change:transform,opacity}
@@ -18,13 +19,25 @@ body.off #c{display:none}body.off #clk{display:flex}
 </style>
 </head>
 <body>
-<div id="c"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="dot"></div></div>
-<div id="clk"></div>
+<div id="box"><div id="c"><div class="ring"></div><div class="ring"></div><div class="ring"></div><div class="dot"></div></div>
+<div id="clk"></div></div>
+<script src="orient.js" onerror="void 0"></script>
 <script>
 // Shown only until the Steam Machine answers. Then the real page takes over,
 // and that page handles standby by itself if the connection drops later.
 var SERVER = "__SERVER_URL__";
 var fails = 0;
+// The PC's orientation setting, remembered on this Pi (orient.js is refreshed at every boot while the PC is on).
+// When it says landscape and the panel is a tall strip, turn this page the same way the real display does.
+(function(){
+  var o = window.PD_ORIENT || {};
+  var w = window.innerWidth, h = window.innerHeight;
+  if (o.orientation === "landscape" && h > w) {
+    var b = document.getElementById("box"), ang = (o.landscape_rotation === 270) ? 90 : -90;
+    b.style.left = "50%"; b.style.top = "50%"; b.style.width = h + "px"; b.style.height = w + "px";
+    b.style.transform = "translate(-50%,-50%) rotate(" + ang + "deg)";
+  }
+})();
 function clock(){
   var d = new Date(), h = d.getHours() % 12 || 12, m = d.getMinutes();
   document.getElementById("clk").textContent = h + ":" + (m < 10 ? "0" : "") + m;

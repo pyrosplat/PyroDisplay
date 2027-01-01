@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
+use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Manager, RunEvent, State, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
@@ -381,6 +382,48 @@ fn is_local(url: &str) -> bool {
     url.contains("//127.0.0.1") || url.contains("//localhost")
 }
 
+/// Open a web link in the person's own browser (the app windows ignore target=_blank links by themselves).
+fn open_external(url: &str) {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        use std::os::windows::process::CommandExt;
+        let mut c = Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler").arg(url);
+        c.creation_flags(0x08000000);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = Command::new("open");
+        c.arg(url);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = {
+        let mut c = Command::new("xdg-open");
+        c.arg(url);
+        // the AppImage's own libraries must not leak into the browser
+        for k in ["LD_LIBRARY_PATH", "LD_PRELOAD", "PYTHONHOME", "PYTHONPATH"] {
+            c.env_remove(k);
+        }
+        c
+    };
+    let _ = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+}
+
+/// Links to other sites open in the browser; links to this computer's own pages (previews) open normally.
+fn on_new_window_handler(url: Url) -> NewWindowResponse<tauri::Wry> {
+    if is_local(url.as_str()) {
+        NewWindowResponse::Allow
+    } else {
+        open_external(url.as_str());
+        NewWindowResponse::Deny
+    }
+}
+
 /// A window for a page on this computer. While the local server is still starting (or not running) it shows a
 /// "starting" page that keeps checking and then loads the real page, instead of a browser error.
 fn build_page(app: &AppHandle, label: &str, title: &str, url: &str, size: (f64, f64), fullscreen: bool) {
@@ -394,7 +437,12 @@ fn build_page(app: &AppHandle, label: &str, title: &str, url: &str, size: (f64, 
     } else {
         WebviewWindowBuilder::new(app, label, WebviewUrl::External(parsed))
     };
-    let _ = b.title(title).inner_size(size.0, size.1).fullscreen(fullscreen).build();
+    let _ = b
+        .on_new_window(|url, _features| on_new_window_handler(url))
+        .title(title)
+        .inner_size(size.0, size.1)
+        .fullscreen(fullscreen)
+        .build();
 }
 
 fn open_display(app: &AppHandle) {
@@ -422,6 +470,7 @@ fn open_manage(app: &AppHandle) {
         return;
     }
     let _ = WebviewWindowBuilder::new(app, "manage", WebviewUrl::App("index.html".into()))
+        .on_new_window(|url, _features| on_new_window_handler(url))
         .title("PyroDisplay computers")
         .inner_size(600.0, 780.0)
         .build();
@@ -461,6 +510,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
     menu.append(&MenuItem::with_id(app, "open", "Open display", true, None::<&str>)?)?;
     menu.append(&MenuItem::with_id(app, "settings", "Open settings", true, None::<&str>)?)?;
+    menu.append(&MenuItem::with_id(app, "manage", "Setup and computers...", true, None::<&str>)?)?;
     menu.append(&CheckMenuItem::with_id(app, "fullscreen", "Full screen", true, s.fullscreen, None::<&str>)?)?;
     menu.append(&PredefinedMenuItem::separator(app)?)?;
     let sub = Submenu::with_id(app, "pcs", "Switch computer", true)?;

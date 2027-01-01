@@ -74,6 +74,7 @@ def main(argv=None):
     os.chdir(base)
     while True:
         prepare(app, log)
+        started = time.time()
         try:
             if os.path.exists(logfile) and os.path.getsize(logfile) > LOG_LIMIT:
                 os.remove(logfile)
@@ -86,7 +87,9 @@ def main(argv=None):
         if args.once:
             return code
         if code == QUIT_CODE:
+            log("server quit on request")
             return 0
+        log("server exited with code %s after %d s, restarting in 3 s" % (code, time.time() - started))
         time.sleep(3)
 
 

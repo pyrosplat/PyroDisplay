@@ -62,6 +62,21 @@ install -d /usr/share/icons/default
 printf '[Icon Theme]\nName=Default\nInherits=pyroblank\n' > /usr/share/icons/default/index.theme
 ok "Invisible pointer theme installed"
 
+# Remember the PC's orientation setting on this Pi, so the waiting screen matches it even while the PC is off
+cat > /opt/pyrodisplay/refresh-orient.sh <<EOS
+#!/bin/sh
+# Copies the orientation setting from the PC when it answers, otherwise keeps the last one
+J=\$(curl -fsS -m 4 "$URL/api/orient" 2>/dev/null) || exit 0
+case "\$J" in *orientation*) printf 'window.PD_ORIENT=%s;\n' "\$J" > /opt/pyrodisplay/orient.js ;; esac
+exit 0
+EOS
+chmod 755 /opt/pyrodisplay/refresh-orient.sh
+[ -f /opt/pyrodisplay/orient.js ] || echo 'window.PD_ORIENT={};' > /opt/pyrodisplay/orient.js
+chown "$KIOSK_USER" /opt/pyrodisplay/orient.js
+chmod 644 /opt/pyrodisplay/orient.js
+sh /opt/pyrodisplay/refresh-orient.sh || true
+ok "Orientation is remembered between boots"
+
 cat > /etc/systemd/system/pyrodisplay-kiosk.service <<EOF
 [Unit]
 Description=PyroDisplay kiosk
@@ -83,6 +98,7 @@ UtmpMode=user
 Environment=WLR_LIBINPUT_NO_DEVICES=1
 Environment=XCURSOR_THEME=pyroblank
 Environment=XCURSOR_SIZE=24
+ExecStartPre=-/opt/pyrodisplay/refresh-orient.sh
 ExecStart=$CAGE -s -- $BROWSER --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble --disable-features=Translate,TranslateUI --ozone-platform=wayland --user-data-dir=/tmp/pyrodisplay-chromium --overscroll-history-navigation=0 --disable-pinch --password-store=basic file:///opt/pyrodisplay/loader.html
 Restart=always
 RestartSec=3
