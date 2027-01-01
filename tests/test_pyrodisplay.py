@@ -1220,8 +1220,8 @@ class Version2Tests(unittest.TestCase):
     def test_new_settings_are_validated(self):
         app = self.make_app()
         got = app.cfg.update_ui({"night_mode": "dark", "night_start": "22:30", "night_end": "6:00",
-                                 "pixel_shift": False, "show_qr": True, "show_recap": "yes", "night_mode_x": 1})
-        self.assertEqual(got, {"night_mode": "dark", "night_start": "22:30", "pixel_shift": False, "show_qr": True})
+                                 "pixel_shift": False, "show_recap": "yes", "night_mode_x": 1})
+        self.assertEqual(got, {"night_mode": "dark", "night_start": "22:30", "pixel_shift": False})
         self.assertEqual(app.cfg.get("night_start"), "22:30")
         self.assertEqual(app.cfg.get("night_end"), "07:00")            # "6:00" is not HH:MM, so the default stays
         self.assertEqual(app.cfg.update_ui({"night_start": "24:00", "night_mode": "sometimes"}), {})
@@ -1581,12 +1581,6 @@ class Version2LiveTests(unittest.TestCase):
             finally:
                 pd.STATE_PATH = old
 
-    def test_download_qr(self):
-        status, body, ctype, _ = self.req("GET", "/qr.svg?p=download")
-        self.assertEqual((status, ctype), (200, "image/svg+xml"))
-        self.assertTrue(body.startswith(b"<svg"))
-        self.assertNotEqual(body, self.req("GET", "/qr.svg?p=/settings")[1])
-
     def test_backup_and_restore(self):
         status, body, ctype, resp = self.req("GET", "/api/backup")
         self.assertEqual(status, 200)
@@ -1640,6 +1634,93 @@ class Version2LiveTests(unittest.TestCase):
     def test_interface_size_choices(self):
         self.assertEqual(self.app.cfg.update_ui({"ui_size": "small"}), {"ui_size": "small"})
         self.assertEqual(self.app.cfg.update_ui({"ui_size": "huge"}), {})
+
+
+class PlayLogTests(unittest.TestCase):
+    def make(self, d):
+        self._old = (pd.PLAYLOG_PATH, pd.DATA_DIR)
+        pd.PLAYLOG_PATH = Path(d) / "playlog.json"
+        pd.DATA_DIR = Path(d)
+        cfg_path = Path(d) / "config.json"
+        cfg_path.write_text(json.dumps({}))
+        return pd.PyroDisplay(pd.Config(cfg_path), demo=False)
+
+    def restore(self):
+        pd.PLAYLOG_PATH, pd.DATA_DIR = self._old
+
+    def test_sessions_add_up_per_day_and_survive_a_restart(self):
+        with tempfile.TemporaryDirectory(dir=_TMP) as d:
+            app = self.make(d)
+            try:
+                now = time.time()
+                app._add_play(now - 3600, now, "Game A")           # one hour
+                app._add_play(now - 1800, now, "Game B")           # half an hour
+                week = app.week_view()
+                self.assertEqual(week["total"], 90)
+                self.assertEqual(week["days"][-1]["m"] + week["days"][-2]["m"], 90)   # today, or split over midnight
+                self.assertEqual(len(week["days"]), 7)
+                self.assertEqual(week["top"]["name"], "Game A")
+                again = self.make(d)
+                self.assertEqual(again.week_view()["total"], 90)
+            finally:
+                self.restore()
+
+    def test_short_sessions_and_an_empty_log_show_nothing(self):
+        with tempfile.TemporaryDirectory(dir=_TMP) as d:
+            app = self.make(d)
+            try:
+                self.assertIsNone(app.week_view())
+                now = time.time()
+                app._add_play(now - 10, now, "Blip")
+                self.assertIsNone(app.week_view())
+            finally:
+                self.restore()
+
+    def test_a_session_over_midnight_is_split(self):
+        with tempfile.TemporaryDirectory(dir=_TMP) as d:
+            app = self.make(d)
+            try:
+                lt = time.localtime()
+                midnight = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday, 0, 0, 0, 0, 0, -1))
+                app._add_play(midnight - 1800, midnight + 1800, "Night owl")
+                days = app.week_view()["days"]
+                self.assertEqual((days[-2]["m"], days[-1]["m"]), (30, 30))
+            finally:
+                self.restore()
+
+    def test_old_days_are_dropped(self):
+        with tempfile.TemporaryDirectory(dir=_TMP) as d:
+            app = self.make(d)
+            try:
+                for i in range(pd.PLAYLOG_DAYS + 5):
+                    day = time.strftime("%Y-%m-%d", time.localtime(time.time() - (i + 10) * 86400))
+                    app.playlog[day] = {"s": 600, "games": {"X": 600}}
+                app._add_play(time.time() - 600, time.time(), "Now")
+                self.assertLessEqual(len(app.playlog), pd.PLAYLOG_DAYS)
+            finally:
+                self.restore()
+
+
+class DashboardTests(unittest.TestCase):
+    def test_settings_and_snapshot(self):
+        with tempfile.TemporaryDirectory(dir=_TMP) as d:
+            cfg_path = Path(d) / "config.json"
+            cfg_path.write_text(json.dumps({}))
+            app = pd.PyroDisplay(pd.Config(cfg_path), demo=True)
+            snap = app.snapshot()
+            self.assertTrue(snap["cfg"]["show_dashboard"])
+            self.assertEqual(len(snap["week"]["days"]), 7)                # the demo has a week of play
+            app.cfg.data["show_week"] = False
+            self.assertIsNone(app.snapshot()["week"])
+            self.assertIn("dashboard", pd.UI_CHOICES["idle_mode"])
+
+    def test_page_has_the_dashboard_screen(self):
+        html = (Path(pd.__file__).parent / "web" / "index.html").read_text()
+        for needle in ('id="i-dash"', "function paintDash", 'want="dashboard"', "preview===\"dashboard\""):
+            self.assertIn(needle, html)
+        settings = (Path(pd.__file__).parent / "web" / "settings.html").read_text()
+        self.assertIn('id="show_dashboard"', settings)
+        self.assertIn('id="show_week"', settings)
 
 
 class EmbeddedPythonTests(unittest.TestCase):

@@ -51,6 +51,8 @@ CONFIG_DIR = Path(os.environ.get("PYRODISPLAY_CONFIG_DIR") or _cfg_default)
 DATA_DIR = Path(os.environ.get("PYRODISPLAY_DATA_DIR") or _data_default)
 CONFIG_PATH = CONFIG_DIR / "config.json"
 STATE_PATH = DATA_DIR / "state.json"
+PLAYLOG_PATH = DATA_DIR / "playlog.json"   # seconds played per day (and per game), for the weekly numbers
+PLAYLOG_DAYS = 60
 LOG_PATH = DATA_DIR / "server.log"      # rotating log (about 2 MB in total), also shown at /api/log
 CRASH_PATH = DATA_DIR / "crash.log"     # only written if Python itself crashes
 ART_DIR = DATA_DIR / "art"
@@ -67,7 +69,7 @@ DEFAULTS = {
     "landscape_rotation": 90,    # 90 | 270 (which way the panel is turned)
     "ui_size": "medium",         # fill | large | medium | small (how large the picture may get on a big monitor or TV)
     "standby": "dim_clock",      # dim_clock | dark
-    "idle_mode": "rotate",       # rotate | last_game | logo
+    "idle_mode": "rotate",       # rotate | last_game | logo | dashboard
     "clock_24h": False,
     "show_temps": True,
     "show_ip": True,             # show this machine's address in the corner of the display
@@ -96,7 +98,8 @@ DEFAULTS = {
     "pixel_shift": True,             # drift the picture a few pixels every minute against burn-in
     "show_recap": True,              # session recap when you quit a game (5+ minutes played)
     "show_rarest": True,             # idle scene with the rarest achievement of your last game
-    "show_qr": False,                # idle scene with a QR code that opens the settings on a phone
+    "show_dashboard": True,          # idle scene that shows last played, friends, weather and the week on one screen
+    "show_week": True,               # hours played this week (from a play log kept on this computer)
     "countdowns": [],                # up to 6 of {"name": "...", "date": "YYYY-MM-DD"}
     "auto_update": False,            # off: Settings shows when an update exists and you choose to install it
     "update_channel": "release",   # release | main
@@ -113,7 +116,7 @@ UI_CHOICES = {
     "landscape_rotation": (90, 270),
     "ui_size": ("fill", "large", "medium", "small"),
     "standby": ("dim_clock", "dark"),
-    "idle_mode": ("rotate", "last_game", "logo"),
+    "idle_mode": ("rotate", "last_game", "logo", "dashboard"),
     "logo_bg": ("aurora", "stars", "waves", "grid", "random", "profile", "off"),
     "clock_24h": (True, False),
     "show_temps": (True, False),
@@ -133,7 +136,8 @@ UI_CHOICES = {
     "pixel_shift": (True, False),
     "show_recap": (True, False),
     "show_rarest": (True, False),
-    "show_qr": (True, False),
+    "show_dashboard": (True, False),
+    "show_week": (True, False),
     "auto_update": (True, False),
     "scene_bg": ("aurora", "stars", "waves", "grid", "random", "off"),
 }
@@ -143,7 +147,7 @@ PUBLIC_CFG_KEYS = ("orientation", "landscape_rotation", "ui_size", "standby", "i
                    "clock_24h", "show_temps", "show_ip", "theme", "boot_title", "boot_subtitle",
                    "boot_style", "boot_video", "boot_video_fit", "intro_mark", "font", "font_color",
                    "hourly_intro", "weather", "weather_units", "friends", "friend_alerts", "show_news", "show_downloads",
-                   "night_mode", "night_start", "night_end", "pixel_shift", "show_recap", "show_rarest", "show_qr", "countdowns", "logo_bg", "scene_bg", "auto_update")
+                   "night_mode", "night_start", "night_end", "pixel_shift", "show_recap", "show_rarest", "show_dashboard", "show_week", "countdowns", "logo_bg", "scene_bg", "auto_update")
 
 RECAP_MIN_MINUTES = 5          # shorter sessions get no recap
 COUNTDOWN_MAX = 6
@@ -1184,6 +1188,7 @@ class PyroDisplay:
         if demo:
             self.weather = demo_weather()
         self.recap = None
+        self.playlog = {}
         self._rarest_tried, self._prefetched = set(), set()
         self.demo_cycle = -1
         self.demo_friend_fired = set()
@@ -1224,6 +1229,62 @@ class PyroDisplay:
                                  {"kind": "steam", "id": "999996", "name": "Iron Harvest", "ended": int((time.time() - 3 * 86400) * 1000)}]
         if self.last_game and not self.recent_games:
             self.recent_games = [self.last_game]
+        try:
+            raw = json.loads(PLAYLOG_PATH.read_text())
+            if isinstance(raw, dict) and not self.demo:
+                self.playlog = {d: v for d, v in raw.items() if isinstance(v, dict) and isinstance(v.get("s"), (int, float))}
+        except (OSError, ValueError):
+            pass
+
+    # ---- play log (seconds per day, for "this week") ---------------------
+    def _add_play(self, start, end, name):
+        """Adds one finished session to the log, split at midnight (computer's local time)."""
+        if self.demo or end - start < 30:
+            return
+        t = start
+        while t < end:
+            lt = time.localtime(t)
+            nxt = time.mktime((lt.tm_year, lt.tm_mon, lt.tm_mday + 1, 0, 0, 0, 0, 0, -1))
+            seg = min(end, nxt) - t
+            day = self.playlog.setdefault(time.strftime("%Y-%m-%d", lt), {"s": 0, "games": {}})
+            day["s"] = round(day["s"] + seg)
+            games = day.setdefault("games", {})
+            games[name] = round(games.get(name, 0) + seg)
+            if len(games) > 12:                                # keep the log small: drop the shortest
+                for k in sorted(games, key=games.get)[:len(games) - 12]:
+                    del games[k]
+            t = max(nxt, t + 1)
+        for d in sorted(self.playlog)[:-PLAYLOG_DAYS]:
+            del self.playlog[d]
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            PLAYLOG_PATH.write_text(json.dumps(self.playlog))
+        except OSError as exc:
+            log.warning("could not save the play log: %s", exc)
+
+    def week_view(self):
+        """The last 7 days (today last): minutes per day, the total and the most played game. None when nothing was played."""
+        log_ = self.playlog
+        if self.demo:
+            base = [35, 120, 0, 210, 95, 300, 140]
+            log_ = {}
+            for i in range(7):
+                day = time.strftime("%Y-%m-%d", time.localtime(time.time() - (6 - i) * 86400))
+                log_[day] = {"s": base[i] * 60, "games": {"Hollow Garden": base[i] * 40, "Neon Drift": base[i] * 20}}
+        days, games, total = [], {}, 0
+        for i in range(6, -1, -1):
+            day = time.strftime("%Y-%m-%d", time.localtime(time.time() - i * 86400))
+            rec = log_.get(day) or {}
+            secs = rec.get("s", 0)
+            days.append({"d": day, "m": int(round(secs / 60))})
+            total += secs
+            for n, sec in (rec.get("games") or {}).items():
+                games[n] = games.get(n, 0) + sec
+        if total < 60:
+            return None
+        top = max(games, key=games.get) if games else None
+        return {"days": days, "total": int(round(total / 60)),
+                "top": ({"name": top, "m": int(round(games[top] / 60))} if top else None)}
 
     def _save_state(self):
         if self.demo:                                       # a demo run must never overwrite the real history
@@ -1446,6 +1507,7 @@ class PyroDisplay:
                                                        if not (x.get("kind") == g["kind"] and str(x.get("id")) == str(g["id"]))]
                 self.recent_games = self.recent_games[:RECENT_MAX]
                 self._save_state()
+                self._add_play(g["session_start"] / 1000.0, ended, g["name"])
                 recap = self.build_recap(g, ended)
         if g:
             log.info("game stopped: %s", g["name"])
@@ -2170,6 +2232,7 @@ class PyroDisplay:
             if self.cfg.get("show_rarest") and not self.game and self.last_game and self.last_game.get("rarest"):
                 rarest = dict(self.last_game["rarest"])
                 rarest["game"] = self.last_game["name"]
+            week = self.week_view() if self.cfg.get("show_week") else None
             weather = self.weather
             if weather and not self.demo and time.time() * 1000 - weather["at"] > WEATHER_STALE * 1000:
                 weather = None
@@ -2180,7 +2243,7 @@ class PyroDisplay:
             else:
                 temps = dict(self.temps)
         return {"v": self.web_version, "demo": self.demo, "cfg": cfg, "game": game,
-                "font_faces": font_faces(cfg.get("font")), "profile_bg": self.profile_bg_view(), "rarest": rarest, "friends": friends, "news": news, "download": download, "weather": weather,
+                "font_faces": font_faces(cfg.get("font")), "profile_bg": self.profile_bg_view(), "rarest": rarest, "week": week, "friends": friends, "news": news, "download": download, "weather": weather,
                 "last": last, "recent": recent, "temps": temps, "addr": self.address(),
                 "avatar": bool(self.demo or self.avatar_path())}
 
@@ -2465,7 +2528,6 @@ ACH_ROUTE = re.compile(r"^/ach/(\d+)/([^/]+)$")
 FAVATAR_ROUTE = re.compile(r"^/favatar/(\d{1,20})$")
 
 
-DOWNLOAD_URL = "https://pyrosplat.github.io/PyroDisplay/"
 API_KEY_RE = re.compile(r"^[0-9A-Fa-f]{32}$")
 STEAMID64_RE = re.compile(r"^7656119\d{10}$")
 
@@ -2584,8 +2646,6 @@ def make_handler(app):
             if path == "/qr.svg":
                 query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
                 target = (query.get("p") or ["/settings"])[0]
-                if target == "download":                      # the page that offers the right app for each device
-                    return self._send(200, qr_svg(DOWNLOAD_URL), "image/svg+xml", "max-age=3600")
                 if target not in ("/", "/settings"):
                     target = "/settings"
                 host = app.address() or self.headers.get("Host") or "localhost:%d" % app.port

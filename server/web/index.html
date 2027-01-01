@@ -33,6 +33,96 @@ img{display:block;-webkit-user-drag:none}
 .landscape #standby .clock{font-size:190px}
 #standby.dark .clock{display:none}
 
+
+/* ---------- dashboard: everything on one screen ---------- */
+body.dash #cclock,body.dash #cdate{opacity:0!important;visibility:hidden}
+#i-dash{padding:24px 30px}
+#d-grid{width:100%;height:100%;display:grid;gap:16px;grid-auto-rows:minmax(0,1fr);grid-template-columns:repeat(3,minmax(0,1fr))}
+.dc{container-type:size;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:16px 20px;border-radius:22px;
+  background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.09)}
+.dl{font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
+.d-name{font-weight:700;line-height:1.12;font-size:26px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.d-sub{color:var(--dim);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d-wxrow .d-sub,.d-rt .d-sub{white-space:normal}.d-wxrow>div:last-child{min-width:0}
+.d-big{font-weight:700;font-size:44px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.d-big small{font-size:.42em;color:var(--dim);font-weight:600;margin-left:.15em}
+#dc-last{flex-direction:row;gap:18px;align-items:stretch}
+.d-art{flex:none;height:100%;aspect-ratio:2/3;border-radius:14px;overflow:hidden;background:rgba(255,255,255,.06)}
+.d-art img{width:100%;height:100%;object-fit:cover}
+.d-txt{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:8px;flex:1}
+.d-play{color:rgb(var(--accent));font-weight:700;font-size:18px;white-space:nowrap}
+#dc-clock{justify-content:center;align-items:flex-start;background:linear-gradient(150deg,rgba(var(--accent),.22),rgba(255,255,255,.04))}
+.d-time{font-weight:700;font-size:92px;line-height:.95;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.d-time small{font-size:.3em;color:var(--dim);font-weight:600;margin-left:.2em;letter-spacing:.06em}
+.d-date{font-size:26px;font-weight:600;margin-top:10px;white-space:nowrap}
+.d-date span{color:var(--dim);font-weight:400;margin-left:8px}
+.d-ip{color:var(--dim);font-size:15px;margin-top:6px;white-space:nowrap}
+#d-fl{display:flex;flex-direction:column;gap:7px;margin-top:10px;min-height:0;overflow:hidden;flex:1}
+.d-f{display:flex;align-items:center;gap:12px;min-width:0;flex:none}
+.d-f img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.1);flex:none}
+.d-f b{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none;max-width:45%}
+.d-f span{margin-left:auto;font-size:16px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.d-f span.g{color:rgb(var(--accent))}
+.d-f i{width:9px;height:9px;border-radius:50%;flex:none;background:#4ade80}
+.d-f i.away{background:#fbbf24}.d-f i.game{background:rgb(var(--accent))}
+.d-wkhead{display:flex;align-items:baseline;gap:16px;margin-top:10px;min-width:0}
+.d-bars{flex:1;min-height:0;display:flex;align-items:flex-end;gap:8px;margin-top:10px}
+.d-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;min-width:0}
+.d-bar i{display:block;width:100%;border-radius:6px;background:rgba(var(--accent),.38);min-height:4px}
+.d-bar.today i{background:rgb(var(--accent))}
+.d-bar em{font-style:normal;font-size:13px;color:var(--dim);flex:none}
+.d-wxrow{display:flex;align-items:center;gap:16px;margin-top:8px;min-width:0}
+.d-wxico svg{width:70px;height:70px;display:block;overflow:visible}
+.d-wxdays{display:flex;gap:10px;margin-top:auto;padding-top:8px}
+.d-wd{flex:1;min-width:0;text-align:center;background:rgba(255,255,255,.06);border-radius:14px;padding:6px 4px}
+.d-wd b{display:block;font-size:14px;color:var(--dim);font-weight:600}
+.d-wd svg{width:34px;height:34px;display:block;margin:0 auto;overflow:visible}
+.d-wd span{font-size:17px;font-weight:700}
+.d-rr{display:flex;align-items:center;gap:18px;margin-top:10px;min-height:0;flex:1}
+.d-ri{flex:none;height:min(100%,110px);aspect-ratio:1;border-radius:18px;overflow:hidden;background:rgba(255,255,255,.07)}
+.d-ri img{width:100%;height:100%;object-fit:cover}
+.d-rt{min-width:0;display:flex;flex-direction:column;gap:5px}
+/* wide strip: 3 x 2 small cards */
+.landscape.wide #i-dash{padding:14px 24px}
+.landscape.wide #d-grid{gap:12px}
+.landscape.wide #d-grid[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.landscape.wide .dc{padding:12px 18px}
+.landscape.wide .dl{font-size:12px}
+.landscape.wide .d-name{font-size:24px;-webkit-line-clamp:1}
+.landscape.wide .d-big{font-size:38px}
+.landscape.wide .d-time{font-size:78px}
+.landscape.wide .d-date{font-size:22px;margin-top:4px}
+.landscape.wide .d-sub{font-size:15px}
+.landscape.wide #d-fl{gap:3px;margin-top:6px}
+.landscape.wide .d-f img{width:26px;height:26px}.landscape.wide .d-f b{font-size:18px}.landscape.wide .d-f span{font-size:15px}
+.landscape.wide .d-wxico svg{width:54px;height:54px}
+.d-ip{display:none}
+.landscape.wide .d-wxdays{padding-top:6px}.landscape.wide .d-wd{padding:3px 4px}.landscape.wide .d-wd svg{width:28px;height:28px}.landscape.wide .d-wd b{font-size:13px}.landscape.wide .d-wd span{font-size:15px}
+.landscape.wide .d-wkhead{margin-top:4px}.landscape.wide .d-bars{margin-top:6px}
+.landscape.wide .d-ri{height:min(100%,84px)}
+.landscape.wide .d-rr{margin-top:6px}
+/* standard landscape (16:9) */
+.landscape.std #d-grid[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.landscape.std .d-time{font-size:96px}
+/* portrait: stacked or two columns */
+.portrait #d-grid{grid-template-columns:1fr}
+.portrait.tall #i-dash{padding:26px 24px}
+.portrait.tall #d-grid{gap:14px}
+.portrait.tall .d-time{font-size:110px}
+.portrait.mid #d-grid,.portrait.short #d-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.portrait.mid #i-dash,.portrait.short #i-dash{padding:18px 16px}
+.portrait.mid #d-grid[data-n="3"],.portrait.short #d-grid[data-n="3"]{grid-template-columns:1fr}
+.portrait.mid .dc,.portrait.short .dc{padding:14px 16px}
+.portrait.mid #dc-last,.portrait.short #dc-last{flex-direction:column}
+.portrait.mid .d-art,.portrait.short .d-art{height:auto;width:100%;aspect-ratio:auto;flex:1;min-height:0}
+.portrait.mid .d-time,.portrait.short .d-time{font-size:64px}
+.portrait.mid .d-date,.portrait.short .d-date{font-size:20px}
+.portrait.mid .d-big,.portrait.short .d-big{font-size:34px}
+.portrait.mid .d-name,.portrait.short .d-name{font-size:22px}
+.portrait.short .d-wxdays{display:none}
+.portrait.mid .d-wxrow,.portrait.short .d-wxrow{gap:10px}.portrait.mid .d-wxico svg,.portrait.short .d-wxico svg{width:54px;height:54px}
+.portrait.short .d-rt .d-name{font-size:19px}
+
 /* ---------- corner clock + date ---------- */
 #cclock{position:absolute;top:26px;right:34px;z-index:20;display:flex;align-items:baseline;gap:.1em;
   font-size:var(--clk,38px);line-height:1;font-weight:700;letter-spacing:.01em;
@@ -130,11 +220,11 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
 @keyframes float{0%,100%{transform:translateY(-8px)}50%{transform:translateY(8px)}}
 @keyframes pulse{0%{transform:scale(.55);opacity:.75}100%{transform:scale(1.7);opacity:0}}
 
-/* ---------- 2.0: countdown, rarest unlock, QR, recap, night ---------- */
-#i-count,#i-rarest,#i-qr{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
+/* ---------- 2.0: countdown, rarest unlock, recap, night ---------- */
+#i-count,#i-rarest{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;
   padding:calc(var(--band,0px) + 24px) 36px 90px;background:radial-gradient(90% 50% at 50% 18%,rgba(var(--accent),.22),transparent 70%)}
 .x-label{font-size:22px;letter-spacing:.3em;padding-left:.3em;text-transform:uppercase;color:var(--dim);margin-bottom:22px}
-.c-wrap,.r-wrap,.q-wrap{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0}
+.c-wrap,.r-wrap{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0}
 .c-name{font-size:56px;font-weight:800;line-height:1.1;max-width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .c-num{font-size:270px;font-weight:800;line-height:1;margin-top:10px;font-variant-numeric:tabular-nums;color:color-mix(in srgb,rgb(var(--accent)) 70%,#fff);text-shadow:0 0 60px rgba(var(--accent),.45)}
 .c-num.word{font-size:110px;letter-spacing:.06em;padding:60px 0}
@@ -154,11 +244,6 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
 .r-desc{font-size:26px;line-height:1.3;color:var(--fg2);margin-top:14px;max-width:92%;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .r-pct{font-size:32px;font-weight:800;letter-spacing:.06em;margin-top:26px;color:#ffc850}
 .r-game{font-size:22px;color:var(--dim);margin-top:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.q-card{width:400px;height:400px;background:#fff;border-radius:26px;padding:12px;box-shadow:0 0 90px rgba(var(--accent),.3),0 24px 50px rgba(0,0,0,.5);flex:none}
-.q-card img{width:100%;height:100%;display:block}
-.q-txt{display:flex;flex-direction:column;align-items:center;min-width:0;max-width:100%}
-.q-title{font-size:44px;font-weight:800;letter-spacing:.08em;margin-top:40px}
-.q-addr{font-size:24px;color:var(--dim);margin-top:12px;font-variant-numeric:tabular-nums;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .portrait.mid .c-name,.portrait.short .c-name{font-size:36px}
 .portrait.mid .c-num,.portrait.short .c-num{font-size:150px}
 .portrait.mid .c-num.word,.portrait.short .c-num.word{font-size:64px;padding:30px 0}
@@ -170,13 +255,10 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
 .portrait.mid .r-name,.portrait.short .r-name{font-size:32px;margin-top:22px}
 .portrait.mid .r-desc,.portrait.short .r-desc{font-size:18px}
 .portrait.mid .r-pct,.portrait.short .r-pct{font-size:22px;margin-top:14px}
-.portrait.mid .q-card,.portrait.short .q-card{width:250px;height:250px;border-radius:18px;padding:8px}
-.portrait.mid .q-title,.portrait.short .q-title{font-size:28px;margin-top:22px}
-.portrait.mid .q-addr,.portrait.short .q-addr{font-size:17px}
 .portrait.mid .x-label,.portrait.short .x-label{font-size:16px;margin-bottom:14px}
-.portrait.mid #i-count,.portrait.mid #i-rarest,.portrait.mid #i-qr,.portrait.short #i-count,.portrait.short #i-rarest,.portrait.short #i-qr{padding:calc(var(--band,0px) + 70px) 24px 60px}
-.landscape #i-count,.landscape #i-rarest,.landscape #i-qr{padding:22px 60px 78px}
-.landscape .c-wrap,.landscape .r-wrap,.landscape .q-wrap{flex-direction:row;justify-content:center;gap:60px}
+.portrait.mid #i-count,.portrait.mid #i-rarest,.portrait.short #i-count,.portrait.short #i-rarest{padding:calc(var(--band,0px) + 70px) 24px 60px}
+.landscape #i-count,.landscape #i-rarest{padding:22px 60px 78px}
+.landscape .c-wrap,.landscape .r-wrap{flex-direction:row;justify-content:center;gap:60px}
 .landscape .c-main{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
 .landscape .c-more{margin-top:140px;width:42%;flex:none}
 .landscape.narrow .c-more{margin-top:20px;width:100%}
@@ -200,14 +282,10 @@ html.mouse #dock,#dock:hover,#dock:focus-within{opacity:.95}
 .landscape .r-name{margin-top:0;font-size:42px}
 .landscape .r-desc{max-width:100%;font-size:22px}
 .landscape .r-pct{font-size:26px;margin-top:16px}
-.landscape .q-txt{align-items:flex-start;text-align:left}
-.landscape .q-card{width:280px;height:280px}
-.landscape .q-title{margin-top:0;font-size:38px}
-.landscape.narrow .c-wrap,.landscape.narrow .r-wrap,.landscape.narrow .q-wrap{gap:36px}
+.landscape.narrow .c-wrap,.landscape.narrow .r-wrap{gap:36px}
 .landscape.narrow .c-num{font-size:150px}
 .landscape.narrow .r-icon{width:170px;height:170px}
-.landscape.narrow .q-card{width:230px;height:230px}
-.landscape.narrow .r-name,.landscape.narrow .q-title{font-size:34px}
+.landscape.narrow .r-name{font-size:34px}
 
 #recap{z-index:38;background:#04060a;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;
   padding:calc(var(--band,0px) + 24px) 36px 80px;transition:opacity .7s ease,visibility 0s linear .7s}
@@ -808,9 +886,15 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
     <div class="i-scene" id="i-rarest"><div class="x-label">Rarest achievement</div>
       <div class="r-wrap"><div class="r-icon"><img id="r-icon" alt=""></div>
         <div class="r-txt"><div class="x-label r-lab">Rarest achievement</div><div class="r-name" id="r-name"></div><div class="r-desc" id="r-desc"></div><div class="r-pct" id="r-pct"></div><div class="r-game" id="r-game"></div></div></div></div>
-    <div class="i-scene" id="i-qr"><div class="q-wrap"><div class="q-card"><img id="q-img" alt=""></div>
-        <div class="q-txt"><div class="q-title">SCAN FOR SETTINGS</div><div class="q-addr" id="q-addr"></div></div></div></div>
     <div class="i-scene" id="i-friends"><div class="f-head" id="f-head"></div><div class="f-list" id="f-list"></div></div>
+    <div class="i-scene" id="i-dash"><div id="d-grid">
+      <div class="dc" id="dc-last"><div class="d-art"><img id="d-art" alt=""></div><div class="d-txt"><div class="dl">Last played</div><div class="d-name" id="d-name"></div><div class="d-sub" id="d-sub"></div><div class="d-play" id="d-play"></div></div></div>
+      <div class="dc" id="dc-clock"><div class="d-time" id="d-time"></div><div class="d-date" id="d-date"></div><div class="d-ip" id="d-ip"></div></div>
+      <div class="dc" id="dc-fr"><div class="dl" id="d-frh"></div><div class="d-fl" id="d-fl"></div></div>
+      <div class="dc" id="dc-wk"><div class="dl">Played this week</div><div class="d-wkhead"><div class="d-big" id="d-wkbig"></div><div class="d-sub" id="d-wktop"></div></div><div class="d-bars" id="d-bars"></div></div>
+      <div class="dc" id="dc-wx"><div class="dl" id="d-wxp">Weather</div><div class="d-wxrow"><div class="d-wxico" id="d-wxico"></div><div><div class="d-big" id="d-wxt"></div><div class="d-sub" id="d-wxc"></div></div></div><div class="d-wxdays" id="d-wxd"></div></div>
+      <div class="dc" id="dc-rare"><div class="dl">Rarest achievement</div><div class="d-rr"><div class="d-ri"><img id="d-ri" alt=""></div><div class="d-rt"><div class="d-name" id="d-rn"></div><div class="d-sub" id="d-rp"></div><div class="d-sub" id="d-rg"></div></div></div></div>
+    </div></div>
   </section>
 
   <section id="game" class="layer">
@@ -893,7 +977,7 @@ var params=new URLSearchParams(location.search);
 var preview=params.get("preview");
 var stage=$("#stage");
 var S=null, offset=0, tz=0, standby=true, firstState=true, introPlaying=false;
-var artIdx=0, lastMsg=0, es=null, idleScene=(["friends","weather","countdown","rarest","qr","logo"].indexOf(params.get("preview"))>=0?params.get("preview"):"art"), idleTimer=null, achQueue=[], achBusy=false, loadedVersion=null;
+var dashShown=false, artIdx=0, lastMsg=0, es=null, idleScene=(["friends","weather","countdown","rarest","logo","dashboard"].indexOf(params.get("preview"))>=0?params.get("preview"):"art"), idleTimer=null, achQueue=[], achBusy=false, loadedVersion=null;
 
 function pad(n){return n<10?"0"+n:""+n}
 function serverNow(){return Date.now()+offset}
@@ -1154,7 +1238,7 @@ function render(){
   [["#b-mark"],["#i-mark"]].forEach(function(m){ var im=$(m[0]); im.classList.toggle("round",useAv); setSrc(im,useAv?"/avatar":"/logo"); });
   prepVideo();
   if(!S) return;
-  renderGame(); renderIdle(); paintDownload(); tick();
+  renderGame(); renderIdle(); document.body.classList.toggle("dash",scene==="idle"&&dashShown); paintDownload(); tick();
 }
 
 function renderGame(){
@@ -1216,21 +1300,23 @@ function renderIdle(){
   var fl=friendList(), fr=fl.length>0;
   var order=idleOrder();
   if(order.indexOf(idleScene)<0) idleScene=order[0];
-  var want=mode==="logo"?"logo":(mode==="last_game"&&last?"art":idleScene);
+  var want=mode==="logo"?"logo":(mode==="dashboard"?"dashboard":(mode==="last_game"&&last?"art":idleScene));
+  if(preview==="dashboard") want="dashboard";
   if(preview==="friends"&&fr&&mode==="rotate") want="friends";
   if(want==="friends"&&!fr) want=order[0];
   if(want==="weather"&&order.indexOf("weather")<0) want=order[0];
   setOn("#i-art",want==="art"); setOn("#i-logo",want==="logo"); setOn("#i-friends",want==="friends"); setOn("#i-weather",want==="weather");
-  setOn("#i-count",want==="countdown"); setOn("#i-rarest",want==="rarest"); setOn("#i-qr",want==="qr");
+  setOn("#i-dash",want==="dashboard"); dashShown=(want==="dashboard"); document.body.classList.toggle("dash",dashShown&&currentScene()==="idle");
+  setOn("#i-count",want==="countdown"); setOn("#i-rarest",want==="rarest");
   if(want!==fxLastWant){ fxLastWant=want; fxRepick(); }
   paintLogoBg(want==="logo");
   setFx($("#i-aurora .fx"),cfg.scene_bg,"scene");
   $("#i-aurora").classList.toggle("on",want!=="art"&&want!=="logo"&&cfg.scene_bg!=="off");
+  if(want==="dashboard") paintDash();
   if(want==="friends") paintFriends(fl);
   if(want==="weather") paintWeather();
   if(want==="countdown") paintCount();
   if(want==="rarest") paintRarest();
-  if(want==="qr") paintQR();
   var rotating=mode==="rotate"&&order.length>1;
   if(rotating){ if(!idleTimer) idleTimer=setInterval(function(){
       if(!S||S.game||standby) return;
@@ -1268,6 +1354,7 @@ function tick(){
   $("#cdate").innerHTML="<b>"+["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getUTCDay()]+"</b><span>"+
     ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]+" "+d.getUTCDate()+"</span>";
   hourly(d);
+  if(dashShown&&S) paintDashClock();
   applyNight(); applyShift();
   if(S&&S.game) $("#s-session").textContent=fmtDur((serverNow()-S.game.session_start)/1000);
   fitClock();
@@ -1469,12 +1556,12 @@ function tickCount(){        // runs every second while the countdown screen is 
 }
 setInterval(function(){ if(document.getElementById("i-count").classList.contains("on")) tickCount(); },1000);
 
-/* ---------- rarest achievement, QR ---------- */
+/* ---------- rarest achievement ---------- */
 function demoRarest(){
   return {name:"Echo Of Eternity",desc:"Complete the chapter without dying once.",icon:"/ach/999998/r1",pct:1.8,time:Date.now()-9*86400000,game:"Sample Quest"};
 }
 function rarestData(){
-  var r=S&&S.rarest; if(!r&&preview==="rarest") r=demoRarest();
+  var r=S&&S.rarest; if(!r&&(preview==="rarest"||preview==="dashboard")) r=demoRarest();
   return r||null;
 }
 function paintRarest(){
@@ -1484,11 +1571,6 @@ function paintRarest(){
   $("#r-pct").textContent=r.pct==null?"":(r.pct<5?"ULTRA RARE \u00b7 ":r.pct<20?"RARE \u00b7 ":"")+r.pct+"% of players";
   var when=""; try{ when=new Date(r.time).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}); }catch(e){}
   $("#r-game").textContent=(r.game||"")+(r.game&&when?" \u00b7 ":"")+(when?"Unlocked "+when:"");
-}
-function qrOn(){ return !!(S&&S.cfg&&S.cfg.show_qr)||preview==="qr"; }
-function paintQR(){
-  setSrc($("#q-img"),"/qr.svg?p=/settings");
-  $("#q-addr").textContent=(S&&S.addr)||location.host;
 }
 
 /* ---------- session recap ---------- */
@@ -1589,7 +1671,7 @@ function demoWeather(){
 }
 function wxData(){
   if(!S||!S.cfg) return null;
-  if(preview==="weather") return S.weather||demoWeather();
+  if(preview==="weather"||preview==="dashboard") return S.weather||demoWeather();
   return S.cfg.weather!==false&&S.weather?S.weather:null;
 }
 function wxTemp(c){ if(c==null) return "--"; var m=(S.cfg.weather_units==="c"); return Math.round(m?c:c*9/5+32)+"\u00b0"; }
@@ -1611,13 +1693,106 @@ function paintWeather(){
   });
   var key=html+wxTemp(w.temp); if($("#w-days").getAttribute("data-k")!==key){ $("#w-days").setAttribute("data-k",key); $("#w-days").innerHTML=html; }
 }
+
+/* ---------- dashboard ---------- */
+function demoWeek(){
+  var base=[35,120,0,210,95,300,140], days=[], now=new Date(serverNow()+tz*60000);
+  base.forEach(function(m,i){ var d=new Date(now.getTime()-(6-i)*86400000); days.push({d:d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate()),m:m}); });
+  return {days:days,total:900,top:{name:"Hollow Garden",m:560}};
+}
+function weekData(){
+  if(!S||!S.cfg) return null;
+  var w=S.week; if(!w&&preview==="dashboard") w=demoWeek();
+  return (S.cfg.show_week!==false&&w)?w:null;
+}
+function dashCards(){
+  var c=[];
+  if(S&&S.last) c.push("last");
+  c.push("clock");
+  if(friendList().length) c.push("fr");
+  if(weekData()) c.push("wk");
+  if(wxData()) c.push("wx");
+  if(rarestData()) c.push("rare");
+  return c;
+}
+function dashOn(){
+  if(!S||!S.cfg) return false;
+  if(preview==="dashboard"||S.cfg.idle_mode==="dashboard") return true;
+  return S.cfg.show_dashboard!==false&&dashCards().length>=4;
+}
+function hrsText(m){ return m>=60?(Math.round(m/6)/10)+"<small>h</small>":m+"<small>min</small>"; }
+function paintDashClock(){
+  var c=clockParts(), d=new Date(serverNow()+tz*60000);
+  $("#d-time").innerHTML=c.t+(c.ap?"<small>"+c.ap+"</small>":"");
+  $("#d-date").innerHTML=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][d.getUTCDay()]+"<span>"+
+    ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]+" "+d.getUTCDate()+"</span>";
+}
+function paintDash(){
+  var cards=dashCards();
+  $("#d-grid").setAttribute("data-n",cards.length);
+  ["last","clock","fr","wk","wx","rare"].forEach(function(k){ $("#dc-"+k).style.display=cards.indexOf(k)>=0?"":"none"; });
+  paintDashClock();
+  $("#d-ip").textContent=(S.cfg.show_ip!==false&&S.addr)?S.addr:"";
+  var l=S.last;
+  if(l){
+    setSrc($("#d-art"),l.art.portrait);
+    $("#d-name").textContent=l.name; $("#d-sub").textContent=ago(l.ended);
+    $("#d-play").textContent=l.players!=null?Number(l.players).toLocaleString("en-US")+" playing now":"";
+  }
+  var fl=friendList();
+  if(fl.length){
+    var ing=fl.filter(function(f){return f.state==="game";}).length;
+    $("#d-frh").textContent="Friends · "+fl.length+" online"+(ing?" · "+ing+" playing":"");
+    var order=fl.slice().sort(function(a,b){return (b.state==="game")-(a.state==="game");}), h="";
+    order.slice(0,6).forEach(function(f){
+      var st=f.state==="game"?(f.game||"In a game"):(f.state==="away"?"Away":"Online");
+      h+='<div class="d-f"><img src="'+esc(f.avatar||"")+'" alt="" onerror="this.style.visibility=\'hidden\'"><b>'+esc(f.name)+'</b><span class="'+(f.state==="game"?"g":"")+'">'+esc(st)+'</span></div>';
+    });
+    var fb=$("#d-fl");
+    if(fb.getAttribute("data-k")!==h){ fb.setAttribute("data-k",h); fb.innerHTML=h; }
+    var rows=fb.children, k;
+    for(k=0;k<rows.length;k++) rows[k].style.display="";
+    var lim=fb.getBoundingClientRect().bottom;
+    for(k=rows.length-1;k>0;k--){ if(rows[k].getBoundingClientRect().bottom>lim+1) rows[k].style.display="none"; }
+  }
+  var w=weekData();
+  if(w){
+    $("#d-wkbig").innerHTML=hrsText(w.total);
+    $("#d-wktop").textContent=w.top?"Most played: "+w.top.name:"";
+    var mx=Math.max.apply(null,w.days.map(function(d){return d.m;}).concat([1])), bh="";
+    w.days.forEach(function(d,i){
+      var p=d.d.split("-"), dt=new Date(Date.UTC(+p[0],+p[1]-1,+p[2])), nm="SMTWTFS".charAt(dt.getUTCDay());
+      bh+='<div class="d-bar'+(i===w.days.length-1?" today":"")+'"><i style="height:'+Math.max(3,Math.round(100*d.m/mx)*0.78)+'%"></i><em>'+nm+'</em></div>';
+    });
+    $("#d-bars").innerHTML=bh;
+  }
+  var wx=wxData();
+  if(wx){
+    var info=wxInfo(wx.code);
+    $("#d-wxp").textContent=wx.place||"Weather";
+    $("#d-wxico").innerHTML=wxIcon(info[1],wx.day);
+    $("#d-wxt").textContent=wxTemp(wx.temp);
+    $("#d-wxc").textContent=info[0]+" \u00b7 H "+wxTemp((wx.days[0]||{}).hi)+"  L "+wxTemp((wx.days[0]||{}).lo);
+    var names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"], dh="";
+    wx.days.slice(1,4).forEach(function(d){
+      var p=String(d.date).split("-"), nm=names[new Date(+p[0],+p[1]-1,+p[2]).getDay()]||"", inf=wxInfo(d.code);
+      dh+='<div class="d-wd"><b>'+nm+'</b>'+wxIcon(inf[1],true)+'<span>'+wxTemp(d.hi)+'</span></div>';
+    });
+    if($("#d-wxd").getAttribute("data-k")!==dh){ $("#d-wxd").setAttribute("data-k",dh); $("#d-wxd").innerHTML=dh; }
+  }
+  var r=rarestData();
+  if(r){
+    setSrc($("#d-ri"),r.icon); $("#d-rn").textContent=r.name;
+    $("#d-rp").textContent=r.pct==null?"":(r.pct<5?"Ultra rare \u00b7 ":r.pct<20?"Rare \u00b7 ":"")+r.pct+"% of players";
+    $("#d-rg").textContent=r.game||"";
+  }
+}
 function idleOrder(){
-  var o=[]; if(S&&S.last) o.push("art"); o.push("logo");
+  var o=[]; if(dashOn()) o.push("dashboard"); if(S&&S.last) o.push("art"); o.push("logo");
   if(friendList().length) o.push("friends");
   if(wxData()) o.push("weather");
   if(cdList().length) o.push("countdown");
   if(rarestData()) o.push("rarest");
-  if(qrOn()) o.push("qr");
   return o;
 }
 
@@ -1629,7 +1804,7 @@ function newsLine(n){
 }
 function friendList(){
   if(!S||!S.cfg||S.cfg.friends===false) return [];
-  var l=preview==="friends"&&(!S.friends||!S.friends.length)?demoFriends():(S.friends||[]);
+  var l=(preview==="friends"||preview==="dashboard")&&(!S.friends||!S.friends.length)?demoFriends():(S.friends||[]);
   var n=parseInt(params.get("n"),10);
   if(preview==="friends"&&n>0){
     var base=l.slice(), nm=["Casey","Jordan","Morgan","Riley","Taylor","Quinn","Drew","Avery"];

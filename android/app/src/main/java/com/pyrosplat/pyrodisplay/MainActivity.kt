@@ -325,31 +325,86 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------------ menu
+    /** A dark bottom sheet: the computer on top, then short groups (this computer, computers, app). */
     private fun showMenu() {
         val keepOn = prefs.getBoolean("keep_on", true)
-        val items = mutableListOf<Pair<String, () -> Unit>>()
         val cur = computers.getOrNull(current)
-        if (cur != null) {
-            items.add("Display" to { openCurrent() })
-            items.add("Settings page" to { openSettings() })
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(8), dp(10), dp(8), dp(14))
+        val bg = android.graphics.drawable.GradientDrawable()
+        bg.setColor(Color.parseColor("#172023"))
+        bg.cornerRadii = floatArrayOf(dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), dp(22).toFloat(), 0f, 0f, 0f, 0f)
+        col.background = bg
+
+        fun text(t: String, sp: Float, color: String, bold: Boolean = false) = TextView(this).apply {
+            this.text = t; textSize = sp; setTextColor(Color.parseColor(color))
+            if (bold) typeface = Typeface.DEFAULT_BOLD
         }
-        if (computers.size > 1) items.add("Switch computer" to { pickComputer() })
-        items.add("Find computers on this network" to { findAndPick(first = false) })
-        items.add("Add a computer by address" to { askAddress() })
-        if (cur != null) items.add("Forget ${cur.name}" to { forgetCurrent() })
-        items.add("Reload" to { web.reload() })
-        items.add((if (keepOn) "Let the screen sleep" else "Keep the screen on") to {
+        fun label(t: String) {
+            col.addView(text(t.uppercase(), 11f, "#6F8A8A", true).apply {
+                letterSpacing = 0.12f; setPadding(dp(16), dp(14), dp(16), dp(4))
+            })
+        }
+        fun row(t: String, value: String? = null, danger: Boolean = false, action: () -> Unit) {
+            val r = LinearLayout(this)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.setPadding(dp(16), 0, dp(16), 0)
+            r.minimumHeight = dp(48)
+            r.isClickable = true
+            r.setBackgroundResource(android.R.drawable.list_selector_background)
+            r.addView(text(t, 16f, if (danger) "#F87171" else "#E8F1F0").apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (value != null) r.addView(text(value, 14f, "#2DD4BF", true))
+            r.setOnClickListener { dlg.dismiss(); action() }
+            col.addView(r)
+        }
+
+        // header: which computer, and the address
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.VERTICAL
+        head.setPadding(dp(16), dp(6), dp(16), dp(8))
+        head.addView(text(cur?.name ?: "PyroDisplay", 20f, "#FFFFFF", true))
+        head.addView(text(if (cur != null) cur.host + ":" + cur.port else "No computer yet", 13f, "#8AA0A0"))
+        col.addView(head)
+
+        if (cur != null) {
+            label("This computer")
+            row("Display") { openCurrent() }
+            row("Settings page") { openSettings() }
+            row("Reload") { web.reload() }
+        }
+        label("Computers")
+        if (computers.size > 1) row("Switch computer", "${computers.size}") { pickComputer() }
+        row("Find on this network") { findAndPick(first = false) }
+        row("Add by address") { askAddress() }
+        if (cur != null) row("Forget " + cur.name, danger = true) { forgetCurrent() }
+
+        label("App")
+        row("Keep screen on", if (keepOn) "On" else "Off") {
             prefs.edit().putBoolean("keep_on", !keepOn).apply(); applyScreenFlags()
-        })
-        items.add("Check for an app update" to { checkAppUpdate(manual = true) })
-        items.add("About" to {
+        }
+        row("Check for an update") { checkAppUpdate(manual = true) }
+        row("About", appVersion()) {
             AlertDialog.Builder(this).setTitle("PyroDisplay app " + appVersion())
                 .setMessage("Created by PyroSplat\nhttps://github.com/$repo").setPositiveButton("OK", null).show()
-        })
-        val title = cur?.let { it.name + "  (" + it.host + ")" } ?: "PyroDisplay"
-        AlertDialog.Builder(this).setTitle(title)
-            .setItems(items.map { it.first }.toTypedArray()) { _, which -> items[which].second() }
-            .show()
+        }
+
+        val scroll = android.widget.ScrollView(this)
+        scroll.addView(col)
+        dlg.setContentView(scroll)
+        dlg.window?.let { w ->
+            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            w.setGravity(Gravity.BOTTOM)
+            w.setDimAmount(0.6f)
+        }
+        dlg.show()
     }
 
     private fun pickComputer() {

@@ -33,7 +33,8 @@ Change a PC's role later from the tray icon: **Setup and computers...**
 ## What it does
 
 - Game art, players online, session time, achievements, CPU/GPU temps
-- Idle screens: recent games, friends, weather, countdowns, rarest achievement, QR code
+- Idle screens: recent games, friends, weather, countdowns, rarest achievement
+- **Dashboard** idle screen: last played, clock, friends, hours played this week, weather and your rarest unlock on one screen (fits strips, 16:9 and portrait panels)
 - 8 themes, animated backgrounds, 5 startup animations (or your own video), custom fonts
 - Night mode, pixel shift, session recap, settings backup
 - Tap the display to jump to the next idle screen
@@ -59,7 +60,7 @@ Pi extras:
 <details><summary>Customising</summary>
 
 - Settings: `http://PC-IP:8765/settings` (changes apply instantly)
-- Preview a screen: `/?preview=countdown`, `rarest`, `qr`, `recap`, `weather`, `logo`, `friends`
+- Preview a screen: `/?preview=countdown`, `rarest`, `recap`, `weather`, `logo`, `friends`, `dashboard`
 - Custom logo: `logo.svg` or `logo.png` in `~/.local/share/pyrodisplay/` (Windows: `%LOCALAPPDATA%\PyroDisplay\`)
 - Videos: MP4 (H.264), 5-15 s, under 20 MB
 - Non-Steam games: add them to Steam first

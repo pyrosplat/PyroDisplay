@@ -38,7 +38,8 @@
   "pixel_shift": true,
   "show_recap": true,
   "show_rarest": true,
-  "show_qr": false,
+  "show_dashboard": true,
+  "show_week": true,
   "countdowns": [
     {
       "name": "Road trip",

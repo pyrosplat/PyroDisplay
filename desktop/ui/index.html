@@ -17,7 +17,6 @@ label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 0}label.opt s
 .found{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.found:last-child{border-bottom:0}
 .found span{color:var(--dim);font-size:13px}.bar{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 #wizard{display:none}.wiz-body.off{display:none}
-#devqr{display:flex;gap:14px;align-items:center;padding:10px 0}#devqr img{width:110px;height:110px;background:#fff;border-radius:8px;padding:6px}
 </style></head><body>
 <div id="wizard">
   <h1>Welcome to PyroDisplay</h1>
@@ -48,7 +47,7 @@ label.opt{display:flex;gap:10px;align-items:flex-start;padding:9px 0}label.opt s
 <div class="bar"><button class="pri" id="save">Save</button><button id="show">Open display</button></div>
 <div class="msg" id="msg"></div>
 <h2>Other devices</h2>
-<div class="card"><div id="devqr"><img id="devimg" alt="" style="display:none"><div><b>Get the app for a phone or another PC</b><p style="margin:6px 0 0">Scan the code or open the download page. It picks the right file for the device (Android, Windows or Linux).</p><p style="margin:6px 0 0;color:var(--acc)">pyrosplat.github.io/PyroDisplay</p></div></div></div>
+<div class="card"><div style="padding:10px 0"><b>Get the app for a phone or another PC</b><p style="margin:6px 0 0">Open the download page. It picks the right file for the device (Android, Windows or Linux).</p><p style="margin:6px 0 0;color:var(--acc)">pyrosplat.github.io/PyroDisplay</p></div></div>
 </div>
 <script>
 var T=window.__TAURI__.core, st=null, comps=[], cur=0;
@@ -72,7 +71,6 @@ function paint(){
 function refreshSrv(){
   T.invoke("get_state").then(function(v){
     $("srv").textContent=v.server_running?"The server is running on this computer.":"The server is not running on this computer.";
-    var img=$("devimg"); if(v.server_running&&!img.src){ img.onload=function(){img.style.display="block";}; img.src=comps[cur].url.replace(/\/$/,"")+"/qr.svg?p=download"; }
   }).catch(function(){});
 }
 function load(){
@@ -83,8 +81,6 @@ function load(){
     var wiz=!v.settings.setup_done;
     $("wizard").style.display=wiz?"block":"none"; $("main").style.display=wiz?"none":"block";
     if(wiz&&!window.__wizInit){ window.__wizInit=1; wizChange(); }
-    var img=$("devimg"); img.style.display="none";
-    if(v.server_running){ img.onload=function(){img.style.display="block";}; img.src=comps[cur].url.replace(/\/$/,"")+"/qr.svg?p=download"; }
     paint();
   });
 }
