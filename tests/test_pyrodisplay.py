@@ -1702,6 +1702,12 @@ class PlayLogTests(unittest.TestCase):
 
 
 class DashboardTests(unittest.TestCase):
+    def test_card_class_does_not_collide_with_weather_tiles(self):
+        # the weather forecast tiles use .dc for their "Overcast - 3%" line; the dashboard cards must not
+        html = (pd.WEB_DIR / "index.html").read_text(encoding="utf-8") if hasattr(pd, "WEB_DIR") else (ROOT / "server" / "web" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('<div class="dc" id="dc-', html)
+        self.assertNotIn("\n.dc{", html)
+
     def test_settings_and_snapshot(self):
         with tempfile.TemporaryDirectory(dir=_TMP) as d:
             cfg_path = Path(d) / "config.json"

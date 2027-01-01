@@ -38,7 +38,7 @@ img{display:block;-webkit-user-drag:none}
 body.dash #cclock,body.dash #cdate{opacity:0!important;visibility:hidden}
 #i-dash{padding:24px 30px}
 #d-grid{width:100%;height:100%;display:grid;gap:16px;grid-auto-rows:minmax(0,1fr);grid-template-columns:repeat(3,minmax(0,1fr))}
-.dc{container-type:size;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:16px 20px;border-radius:22px;
+.dcd{container-type:size;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:16px 20px;border-radius:22px;
   background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.04));border:1px solid rgba(255,255,255,.09)}
 .dl{font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .d-name{font-weight:700;line-height:1.12;font-size:26px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -86,7 +86,7 @@ body.dash #cclock,body.dash #cdate{opacity:0!important;visibility:hidden}
 .landscape.wide #i-dash{padding:14px 24px}
 .landscape.wide #d-grid{gap:12px}
 .landscape.wide #d-grid[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
-.landscape.wide .dc{padding:12px 18px}
+.landscape.wide .dcd{padding:12px 18px}
 .landscape.wide .dl{font-size:12px}
 .landscape.wide .d-name{font-size:24px;-webkit-line-clamp:1}
 .landscape.wide .d-big{font-size:38px}
@@ -112,7 +112,7 @@ body.dash #cclock,body.dash #cdate{opacity:0!important;visibility:hidden}
 .portrait.mid #d-grid,.portrait.short #d-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .portrait.mid #i-dash,.portrait.short #i-dash{padding:18px 16px}
 .portrait.mid #d-grid[data-n="3"],.portrait.short #d-grid[data-n="3"]{grid-template-columns:1fr}
-.portrait.mid .dc,.portrait.short .dc{padding:14px 16px}
+.portrait.mid .dcd,.portrait.short .dcd{padding:14px 16px}
 .portrait.mid #dc-last,.portrait.short #dc-last{flex-direction:column}
 .portrait.mid .d-art,.portrait.short .d-art{height:auto;width:100%;aspect-ratio:auto;flex:1;min-height:0}
 .portrait.mid .d-time,.portrait.short .d-time{font-size:64px}
@@ -888,12 +888,12 @@ html.night.mouse #dock,html.night #dock:hover,html.night #dock:focus-within{opac
         <div class="r-txt"><div class="x-label r-lab">Rarest achievement</div><div class="r-name" id="r-name"></div><div class="r-desc" id="r-desc"></div><div class="r-pct" id="r-pct"></div><div class="r-game" id="r-game"></div></div></div></div>
     <div class="i-scene" id="i-friends"><div class="f-head" id="f-head"></div><div class="f-list" id="f-list"></div></div>
     <div class="i-scene" id="i-dash"><div id="d-grid">
-      <div class="dc" id="dc-last"><div class="d-art"><img id="d-art" alt=""></div><div class="d-txt"><div class="dl">Last played</div><div class="d-name" id="d-name"></div><div class="d-sub" id="d-sub"></div><div class="d-play" id="d-play"></div></div></div>
-      <div class="dc" id="dc-clock"><div class="d-time" id="d-time"></div><div class="d-date" id="d-date"></div><div class="d-ip" id="d-ip"></div></div>
-      <div class="dc" id="dc-fr"><div class="dl" id="d-frh"></div><div class="d-fl" id="d-fl"></div></div>
-      <div class="dc" id="dc-wk"><div class="dl">Played this week</div><div class="d-wkhead"><div class="d-big" id="d-wkbig"></div><div class="d-sub" id="d-wktop"></div></div><div class="d-bars" id="d-bars"></div></div>
-      <div class="dc" id="dc-wx"><div class="dl" id="d-wxp">Weather</div><div class="d-wxrow"><div class="d-wxico" id="d-wxico"></div><div><div class="d-big" id="d-wxt"></div><div class="d-sub" id="d-wxc"></div></div></div><div class="d-wxdays" id="d-wxd"></div></div>
-      <div class="dc" id="dc-rare"><div class="dl">Rarest achievement</div><div class="d-rr"><div class="d-ri"><img id="d-ri" alt=""></div><div class="d-rt"><div class="d-name" id="d-rn"></div><div class="d-sub" id="d-rp"></div><div class="d-sub" id="d-rg"></div></div></div></div>
+      <div class="dcd" id="dc-last"><div class="d-art"><img id="d-art" alt=""></div><div class="d-txt"><div class="dl">Last played</div><div class="d-name" id="d-name"></div><div class="d-sub" id="d-sub"></div><div class="d-play" id="d-play"></div></div></div>
+      <div class="dcd" id="dc-clock"><div class="d-time" id="d-time"></div><div class="d-date" id="d-date"></div><div class="d-ip" id="d-ip"></div></div>
+      <div class="dcd" id="dc-fr"><div class="dl" id="d-frh"></div><div class="d-fl" id="d-fl"></div></div>
+      <div class="dcd" id="dc-wk"><div class="dl">Played this week</div><div class="d-wkhead"><div class="d-big" id="d-wkbig"></div><div class="d-sub" id="d-wktop"></div></div><div class="d-bars" id="d-bars"></div></div>
+      <div class="dcd" id="dc-wx"><div class="dl" id="d-wxp">Weather</div><div class="d-wxrow"><div class="d-wxico" id="d-wxico"></div><div><div class="d-big" id="d-wxt"></div><div class="d-sub" id="d-wxc"></div></div></div><div class="d-wxdays" id="d-wxd"></div></div>
+      <div class="dcd" id="dc-rare"><div class="dl">Rarest achievement</div><div class="d-rr"><div class="d-ri"><img id="d-ri" alt=""></div><div class="d-rt"><div class="d-name" id="d-rn"></div><div class="d-sub" id="d-rp"></div><div class="d-sub" id="d-rg"></div></div></div></div>
     </div></div>
   </section>
 
